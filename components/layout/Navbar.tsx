@@ -1,0 +1,191 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, GraduationCap, LogOut, Search } from "lucide-react";
+import type { User } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/useAuth";
+import { MOCK_NAV_NOTIFICATIONS } from "@/lib/mock-notifications";
+
+const publicLinks = [
+  { href: "/courses", label: "Courses" },
+  { href: "#features", label: "Features" },
+  { href: "#how", label: "How it works" },
+  { href: "#faq", label: "FAQ" },
+];
+
+export function Navbar({
+  variant,
+  user: userProp,
+}: {
+  variant: "public" | "authenticated";
+  user?: User | null;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user: ctxUser, logout } = useAuth();
+  const user = userProp ?? ctxUser;
+
+  return (
+    <header
+      className={cn(
+        "sticky top-0 z-40 w-full border-b backdrop-blur",
+        variant === "public"
+          ? "border-slate-200/80 bg-white/90"
+          : "border-slate-200 bg-white/95 md:top-0",
+      )}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-button bg-indigo-500 text-white">
+            <GraduationCap className="h-5 w-5" />
+          </span>
+          <span className="font-jakarta text-lg font-semibold text-navy-900">
+            LearnAI
+          </span>
+        </Link>
+
+        {variant === "public" && (
+          <nav className="ml-6 hidden items-center gap-6 md:flex">
+            {publicLinks.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className={cn(
+                  "text-sm font-medium text-slate-600 hover:text-indigo-500",
+                  pathname === l.href && "text-indigo-500",
+                )}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        {variant === "authenticated" && (
+          <form
+            className="mx-auto hidden max-w-md flex-1 md:block"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const raw = String(fd.get("q") ?? "").trim();
+              if (raw) {
+                router.push(`/search?q=${encodeURIComponent(raw)}`);
+              } else {
+                router.push("/search");
+              }
+            }}
+          >
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                name="q"
+                placeholder="Search courses, lessons, people…"
+                className="rounded-button pl-9"
+                aria-label="Search"
+                defaultValue=""
+              />
+            </div>
+          </form>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
+          {variant === "public" ? (
+            <>
+              <Button variant="ghost" asChild className="hidden sm:inline-flex">
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button
+                asChild
+                className="rounded-button bg-indigo-500 hover:bg-indigo-400"
+              >
+                <Link href="/register">Get started</Link>
+              </Button>
+            </>
+          ) : user ? (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative">
+                    <Bell className="h-5 w-5 text-slate-600" />
+                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-500" />
+                    <span className="sr-only">Notifications</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {MOCK_NAV_NOTIFICATIONS.map((n) => (
+                    <DropdownMenuItem
+                      key={n.id}
+                      className="flex cursor-default flex-col items-start gap-1 whitespace-normal py-3"
+                    >
+                      <span className="text-sm text-navy-900">{n.message}</span>
+                      <span className="text-xs text-slate-500">
+                        {new Date(n.createdAt).toLocaleString()}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard" className="w-full cursor-pointer">
+                      View activity
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="relative h-10 w-10 rounded-full p-0"
+                  >
+                    <Avatar className="h-9 w-9 border border-slate-200">
+                      <AvatarFallback className="bg-indigo-100 text-indigo-700">
+                        {user.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")
+                          .slice(0, 2)}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuLabel>
+                    <div className="flex flex-col space-y-0.5">
+                      <span className="text-sm font-medium">{user.name}</span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {user.email}
+                      </span>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">Profile</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void logout()}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Log out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </header>
+  );
+}
