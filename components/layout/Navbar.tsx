@@ -1,12 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, GraduationCap, LogOut, Search } from "lucide-react";
+import { Bell, GraduationCap, LogOut, Menu, Search } from "lucide-react";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,9 +29,9 @@ import { MOCK_NAV_NOTIFICATIONS } from "@/lib/mock-notifications";
 
 const publicLinks = [
   { href: "/courses", label: "Courses" },
-  { href: "#features", label: "Features" },
-  { href: "#how", label: "How it works" },
-  { href: "#faq", label: "FAQ" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function Navbar({
@@ -37,6 +45,7 @@ export function Navbar({
   const router = useRouter();
   const { user: ctxUser, logout } = useAuth();
   const user = userProp ?? ctxUser;
+  const [publicMenuOpen, setPublicMenuOpen] = useState(false);
 
   return (
     <header
@@ -58,7 +67,7 @@ export function Navbar({
         </Link>
 
         {variant === "public" && (
-          <nav className="ml-6 hidden items-center gap-6 md:flex">
+          <nav className="ml-4 hidden flex-1 items-center gap-4 sm:ml-6 sm:flex sm:gap-6">
             {publicLinks.map((l) => (
               <Link
                 key={l.href}
@@ -104,14 +113,65 @@ export function Navbar({
         <div className="ml-auto flex items-center gap-2">
           {variant === "public" ? (
             <>
+              <Sheet open={publicMenuOpen} onOpenChange={setPublicMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="sm:hidden"
+                    aria-label="Open menu"
+                  >
+                    <Menu className="h-5 w-5 text-slate-700" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[min(100%,20rem)]">
+                  <SheetHeader>
+                    <SheetTitle className="font-jakarta text-left">Menu</SheetTitle>
+                  </SheetHeader>
+                  <nav className="mt-6 flex flex-col gap-1 border-t border-slate-100 pt-4">
+                    {publicLinks.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className="rounded-lg px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-slate-100"
+                        onClick={() => setPublicMenuOpen(false)}
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                    <Link
+                      href="/login"
+                      className="rounded-lg px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-slate-100"
+                      onClick={() => setPublicMenuOpen(false)}
+                    >
+                      Log in
+                    </Link>
+                    <Button
+                      asChild
+                      className="mt-2 rounded-button bg-indigo-500 hover:bg-indigo-400"
+                    >
+                      <Link href="/register" onClick={() => setPublicMenuOpen(false)}>
+                        Get started
+                      </Link>
+                    </Button>
+                  </nav>
+                </SheetContent>
+              </Sheet>
               <Button variant="ghost" asChild className="hidden sm:inline-flex">
                 <Link href="/login">Log in</Link>
               </Button>
               <Button
                 asChild
-                className="rounded-button bg-indigo-500 hover:bg-indigo-400"
+                className="hidden rounded-button bg-indigo-500 hover:bg-indigo-400 sm:inline-flex"
               >
                 <Link href="/register">Get started</Link>
+              </Button>
+              <Button
+                asChild
+                className="rounded-button bg-indigo-500 hover:bg-indigo-400 sm:hidden"
+              >
+                <Link href="/register">Start</Link>
               </Button>
             </>
           ) : user ? (

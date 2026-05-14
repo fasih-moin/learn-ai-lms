@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -210,18 +211,19 @@ export function ProfileSettings() {
                       </FormItem>
                     )}
                   />
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-email-readonly">Email</Label>
                     <Input
+                      id="profile-email-readonly"
                       className="rounded-button"
                       value={user.email}
                       disabled
                       readOnly
                     />
-                    <FormDescription>
+                    <p className="text-[0.8rem] text-muted-foreground">
                       Email changes require support in this demo.
-                    </FormDescription>
-                  </FormItem>
+                    </p>
+                  </div>
                   <Button
                     type="submit"
                     disabled={profileForm.formState.isSubmitting}
