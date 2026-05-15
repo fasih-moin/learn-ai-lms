@@ -1,6 +1,8 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { encodeSessionToken } from "@/lib/auth-token";
+import { setAuthTokens } from "@/lib/auth-cookies";
+import { isBackendConfigured } from "@/lib/backend-config";
+import { djangoLogin } from "@/lib/django-auth";
 import { getAuthEntry } from "@/lib/demo-auth-registry";
 
 const ACCESS_MS = 60 * 60 * 1000;
@@ -11,14 +13,33 @@ export async function POST(req: Request) {
   const email = body.email?.trim();
   const password = body.password;
   if (!email || !password) {
-    return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Email and password are required." },
+      { status: 400 },
+    );
+  }
+
+  if (isBackendConfigured()) {
+    const result = await djangoLogin({ email, password });
+    if (!result.data) {
+      return NextResponse.json(
+        { error: result.error ?? "Invalid email or password." },
+        { status: result.status === 503 ? 503 : 401 },
+      );
+    }
+    await setAuthTokens(result.data.access, result.data.refresh);
+    return NextResponse.json({ user: result.data.user });
   }
 
   const entry = getAuthEntry(email);
   if (!entry || entry.password !== password) {
-    return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Invalid email or password." },
+      { status: 401 },
+    );
   }
 
+  const { cookies } = await import("next/headers");
   const jar = await cookies();
   jar.set("access_token", encodeSessionToken(entry.user, ACCESS_MS), {
     httpOnly: true,

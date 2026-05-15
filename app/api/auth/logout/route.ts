@@ -1,9 +1,15 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { clearAuthTokens, getAuthTokens } from "@/lib/auth-cookies";
+import { isBackendConfigured } from "@/lib/backend-config";
+import { djangoLogout } from "@/lib/django-auth";
 
 export async function POST() {
-  const jar = await cookies();
-  jar.delete("access_token");
-  jar.delete("refresh_token");
+  if (isBackendConfigured()) {
+    const { access } = await getAuthTokens();
+    if (access) {
+      await djangoLogout(access);
+    }
+  }
+  await clearAuthTokens();
   return NextResponse.json({ ok: true });
 }

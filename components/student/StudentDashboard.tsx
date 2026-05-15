@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CalendarClock, ListChecks, Sparkles } from "lucide-react";
 import { nextApi } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
-import type { Course } from "@/lib/types";
+import type { Enrollment } from "@/lib/types";
 import { MOCK_COURSES } from "@/lib/mock-courses";
 import { MOCK_QUIZZES } from "@/lib/mock-quizzes";
 import { CourseCard } from "@/components/student/CourseCard";
@@ -14,11 +14,6 @@ import { QuizCard } from "@/components/shared/QuizCard";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const continueCourses: { course: Course; progress: number }[] = [
-  { course: MOCK_COURSES[0], progress: 42 },
-  { course: MOCK_COURSES[1], progress: 78 },
-];
 
 const recommended = MOCK_COURSES.slice(2, 5);
 
@@ -30,6 +25,8 @@ const deadlines = [
 
 export function StudentDashboard() {
   const { user, hydrated } = useAuth();
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [enrollmentsLoading, setEnrollmentsLoading] = useState(true);
   const [topics, setTopics] = useState<string[] | null>(null);
   const [topicsLoading, setTopicsLoading] = useState(true);
 
@@ -37,11 +34,42 @@ export function StudentDashboard() {
     let cancelled = false;
     (async () => {
       try {
+        const { data } = await nextApi.get<{ enrollments: Enrollment[] }>(
+          "/api/enrollments",
+        );
+        if (!cancelled) setEnrollments(data.enrollments ?? []);
+      } catch {
+        if (!cancelled && user) {
+          setEnrollments(
+            MOCK_COURSES.slice(0, 2).map((course, i) => ({
+              id: `enr-fallback-${i}`,
+              student: user,
+              course,
+              progress: i === 0 ? 42 : 78,
+              enrolledAt: new Date().toISOString(),
+              completedAt: null,
+            })),
+          );
+        }
+      } finally {
+        if (!cancelled) setEnrollmentsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    let cancelled = false;
+    (async () => {
+      try {
         const { data } = await nextApi.post<{ recommendations: string[] }>(
           "/api/ai/recommend",
           {
             interests: ["Generative AI", "Product sense"],
-            enrolledCourseIds: [MOCK_COURSES[0].id, MOCK_COURSES[1].id],
+            enrolledCourseIds: enrollments.map((e) => e.course.id),
           },
         );
         if (!cancelled) setTopics(data.recommendations);
@@ -54,7 +82,7 @@ export function StudentDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [hydrated, user, enrollments]);
 
   if (!hydrated || !user) {
     return (
@@ -83,10 +111,13 @@ export function StudentDashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Active courses", value: "3" },
+          { label: "Active courses", value: String(enrollments.length) },
           { label: "Hours this week", value: "6.5" },
           { label: "Avg. quiz score", value: "88%" },
-          { label: "Certificates", value: "2" },
+          {
+            label: "Completed",
+            value: String(enrollments.filter((e) => e.completedAt).length),
+          },
         ].map((m) => (
           <Card key={m.label} className="rounded-card border-slate-200 shadow-sm">
             <CardContent className="min-h-[100px] p-6">
@@ -113,33 +144,49 @@ export function StudentDashboard() {
                 View catalog
               </Link>
             </div>
-            <div className="grid gap-6 md:grid-cols-2">
-              {continueCourses.map(({ course, progress }) => (
-                <Card
-                  key={course.id}
-                  className="overflow-hidden rounded-card border-slate-200 shadow-sm"
-                >
-                  <CardContent className="space-y-4 p-6">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">
-                          In progress
-                        </p>
-                        <h3 className="mt-1 font-jakarta text-lg font-semibold text-navy-900">
-                          <Link
-                            href={`/courses/${course.slug}`}
-                            className="hover:text-indigo-600"
-                          >
-                            {course.title}
-                          </Link>
-                        </h3>
+            {enrollmentsLoading ? (
+              <div className="grid gap-6 md:grid-cols-2">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <Skeleton key={i} className="h-36 rounded-card" />
+                ))}
+              </div>
+            ) : enrollments.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                You are not enrolled in any courses yet.{" "}
+                <Link href="/courses" className="font-medium text-indigo-600 hover:underline">
+                  Browse the catalog
+                </Link>
+                .
+              </p>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2">
+                {enrollments.map((enrollment) => (
+                  <Card
+                    key={enrollment.id}
+                    className="overflow-hidden rounded-card border-slate-200 shadow-sm"
+                  >
+                    <CardContent className="space-y-4 p-6">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-medium uppercase tracking-wide text-indigo-600">
+                            In progress
+                          </p>
+                          <h3 className="mt-1 font-jakarta text-lg font-semibold text-navy-900">
+                            <Link
+                              href={`/courses/${enrollment.course.slug}`}
+                              className="hover:text-indigo-600"
+                            >
+                              {enrollment.course.title}
+                            </Link>
+                          </h3>
+                        </div>
                       </div>
-                    </div>
-                    <ProgressBar value={progress} />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                      <ProgressBar value={enrollment.progress} />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </section>
 
           <section>

@@ -1,8 +1,9 @@
 from rest_framework import serializers
 
 from users.models import User
+from users.serializers import UserPublicSerializer
 
-from .models import Course, Lesson
+from .models import Course, Enrollment, Lesson
 
 
 class UserSummarySerializer(serializers.ModelSerializer):
@@ -51,11 +52,25 @@ class LessonSerializer(serializers.ModelSerializer):
     def get_id(self, obj: Lesson) -> str:
         return str(obj.pk)
 
+    def _completed_ids(self) -> set[str]:
+        return self.context.get("completed_lesson_ids", set())
+
     def get_isCompleted(self, obj: Lesson) -> bool:
-        return False
+        return str(obj.pk) in self._completed_ids()
 
     def get_isLocked(self, obj: Lesson) -> bool:
-        return False
+        completed_str = self._completed_ids()
+        if str(obj.pk) in completed_str:
+            return False
+        course = self.context.get("course")
+        if course is None:
+            return False
+        lessons = list(course.lessons.all())
+        index = next((i for i, l in enumerate(lessons) if l.pk == obj.pk), -1)
+        if index <= 0:
+            return False
+        previous = lessons[index - 1]
+        return str(previous.pk) not in completed_str
 
 
 class CourseSerializer(serializers.ModelSerializer):
@@ -90,3 +105,40 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def get_id(self, obj: Course) -> str:
         return str(obj.pk)
+
+    def to_representation(self, instance):
+        self.context["course"] = instance
+        return super().to_representation(instance)
+
+
+class EnrollmentSerializer(serializers.ModelSerializer):
+    id = serializers.SerializerMethodField()
+    student = UserPublicSerializer(read_only=True)
+    course = CourseSerializer(read_only=True)
+    enrolledAt = serializers.DateTimeField(source="enrolled_at")
+    completedAt = serializers.DateTimeField(source="completed_at", allow_null=True)
+
+    class Meta:
+        model = Enrollment
+        fields = [
+            "id",
+            "student",
+            "course",
+            "progress",
+            "enrolledAt",
+            "completedAt",
+        ]
+
+    def get_id(self, obj: Enrollment) -> str:
+        return str(obj.pk)
+
+    def to_representation(self, instance):
+        from .progress import completed_lesson_ids_str
+
+        self.context["completed_lesson_ids"] = completed_lesson_ids_str(instance)
+        self.context["course"] = instance.course
+        return super().to_representation(instance)
+
+
+class EnrollRequestSerializer(serializers.Serializer):
+    courseSlug = serializers.SlugField()

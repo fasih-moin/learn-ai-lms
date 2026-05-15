@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, MessageSquare, StickyNote, Subtitles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, Loader2, MessageSquare, StickyNote, Subtitles } from "lucide-react";
+import { nextApi } from "@/lib/api";
 import type { Course, Lesson } from "@/lib/types";
 import { VideoPlayer } from "@/components/shared/VideoPlayer";
 import { DiscussionThread } from "@/components/shared/DiscussionThread";
@@ -34,8 +36,35 @@ export function LessonWorkspace({
   lesson: Lesson;
   lessonContent: string;
 }) {
+  const router = useRouter();
+  const [courseState, setCourseState] = useState(course);
   const [notes, setNotes] = useState("");
   const [notesSaved, setNotesSaved] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+
+  const activeLesson =
+    courseState.lessons.find((l) => l.id === lesson.id) ?? lesson;
+
+  async function markComplete() {
+    if (activeLesson.isCompleted || activeLesson.isLocked) return;
+    setCompleting(true);
+    setCompleteError(null);
+    try {
+      const { data } = await nextApi.post<{ course: Course }>("/api/progress/complete", {
+        courseSlug: course.slug,
+        lessonId: lesson.id,
+      });
+      if (data.course) {
+        setCourseState(data.course);
+        router.refresh();
+      }
+    } catch {
+      setCompleteError("Could not save progress. Enroll in the course first.");
+    } finally {
+      setCompleting(false);
+    }
+  }
 
   const videoSrc =
     lesson.videoUrl ??
@@ -51,12 +80,42 @@ export function LessonWorkspace({
           >
             ← Back to course
           </Link>
-          <span className="truncate text-slate-400">{course.title}</span>
+          <span className="truncate text-slate-400">{courseState.title}</span>
         </div>
       </div>
 
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
         <VideoPlayer src={videoSrc} />
+
+        <div className="flex flex-wrap items-center gap-3">
+          {activeLesson.isCompleted ? (
+            <span className="flex items-center gap-2 text-sm text-emerald-400">
+              <CheckCircle2 className="h-4 w-4" />
+              Lesson completed
+            </span>
+          ) : (
+            <Button
+              type="button"
+              className="rounded-button bg-indigo-500 hover:bg-indigo-400"
+              disabled={completing || activeLesson.isLocked}
+              onClick={() => void markComplete()}
+            >
+              {completing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : activeLesson.isLocked ? (
+                "Complete previous lesson first"
+              ) : (
+                "Mark lesson complete"
+              )}
+            </Button>
+          )}
+          {completeError ? (
+            <p className="text-sm text-red-400">{completeError}</p>
+          ) : null}
+        </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
           <Tabs defaultValue="summary" className="min-w-0">
@@ -140,9 +199,20 @@ export function LessonWorkspace({
             </h3>
             <Card className="border-slate-800 bg-navy-800/80">
               <CardContent className="space-y-1 p-3">
-                {course.lessons.map((l) => {
+                {courseState.lessons.map((l) => {
                   const active = l.id === lesson.id;
-                  return (
+                  const row = l.isLocked ? (
+                    <div
+                      key={l.id}
+                      className={cn(
+                        "flex cursor-not-allowed items-center gap-2 rounded-button px-3 py-2 text-sm text-slate-500",
+                        active && "ring-1 ring-indigo-500/50",
+                      )}
+                    >
+                      <span className="h-4 w-4 shrink-0 rounded-full border border-slate-600" />
+                      <span className="truncate">{l.title}</span>
+                    </div>
+                  ) : (
                     <Link
                       key={l.id}
                       href={`/courses/${course.slug}/learn/${l.id}`}
@@ -161,6 +231,7 @@ export function LessonWorkspace({
                       <span className="truncate">{l.title}</span>
                     </Link>
                   );
+                  return row;
                 })}
               </CardContent>
             </Card>

@@ -1,7 +1,8 @@
-import { MOCK_COURSES } from "@/lib/mock-courses";
 import { CourseCatalogView } from "@/components/student/CourseCatalogView";
+import { fetchPublishedCourses } from "@/lib/courses-data";
 
-export default function CoursesCatalogPage() {
+export default async function CoursesCatalogPage() {
+  const courses = await fetchPublishedCourses();
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6">
       <div className="mb-10 max-w-2xl">
@@ -13,7 +14,7 @@ export default function CoursesCatalogPage() {
           filters will map to Django query params when the API is defined.
         </p>
       </div>
-      <CourseCatalogView courses={MOCK_COURSES} />
+      <CourseCatalogView courses={courses} />
     </div>
   );
 }

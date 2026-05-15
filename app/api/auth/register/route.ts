@@ -1,6 +1,8 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { encodeSessionToken } from "@/lib/auth-token";
+import { setAuthTokens } from "@/lib/auth-cookies";
+import { isBackendConfigured } from "@/lib/backend-config";
+import { djangoRegister } from "@/lib/django-auth";
 import { registerDemoUser } from "@/lib/demo-auth-registry";
 
 const ACCESS_MS = 60 * 60 * 1000;
@@ -25,6 +27,19 @@ export async function POST(req: Request) {
     );
   }
 
+  if (isBackendConfigured()) {
+    const result = await djangoRegister({ name, email, password });
+    if (!result.data) {
+      const status = result.status === 409 ? 409 : result.status === 503 ? 503 : 400;
+      return NextResponse.json(
+        { error: result.error ?? "Registration failed." },
+        { status },
+      );
+    }
+    await setAuthTokens(result.data.access, result.data.refresh);
+    return NextResponse.json({ user: result.data.user }, { status: 201 });
+  }
+
   let user;
   try {
     user = registerDemoUser(email, password, name);
@@ -32,6 +47,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email already registered." }, { status: 409 });
   }
 
+  const { cookies } = await import("next/headers");
   const jar = await cookies();
   jar.set("access_token", encodeSessionToken(user, ACCESS_MS), {
     httpOnly: true,

@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, Clock, ListChecks, Play, Star, User } from "lucide-react";
+import { CheckCircle2, Clock, ListChecks, Loader2, Play, Star, User } from "lucide-react";
+import { nextApi } from "@/lib/api";
 import type { Course } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +28,39 @@ const learnings = [
   "Measure learning outcomes with quizzes tied to lesson objectives.",
 ];
 
-export function CourseDetailView({ course }: { course: Course }) {
+export function CourseDetailView({
+  course,
+  isEnrolled = false,
+  canEnroll = false,
+}: {
+  course: Course;
+  isEnrolled?: boolean;
+  canEnroll?: boolean;
+}) {
+  const router = useRouter();
+  const [enrolled, setEnrolled] = useState(isEnrolled);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+
+  async function handleEnroll() {
+    setEnrolling(true);
+    setEnrollError(null);
+    try {
+      await nextApi.post("/api/enrollments", { courseSlug: course.slug });
+      setEnrolled(true);
+      router.refresh();
+    } catch {
+      setEnrollError("Could not enroll. Try again or log in as a student.");
+    } finally {
+      setEnrolling(false);
+    }
+  }
+
+  const firstLessonId = course.lessons[0]?.id;
+  const learnHref = firstLessonId
+    ? `/courses/${course.slug}/learn/${firstLessonId}`
+    : `/courses/${course.slug}`;
+
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <Breadcrumbs
@@ -179,17 +214,49 @@ export function CourseDetailView({ course }: { course: Course }) {
                   {course.enrollmentCount.toLocaleString()} enrolled
                 </span>
               </div>
-              <Button className="w-full rounded-button bg-indigo-500 hover:bg-indigo-400">
-                Enroll now
-              </Button>
+              {canEnroll && !enrolled ? (
+                <Button
+                  type="button"
+                  className="w-full rounded-button bg-indigo-500 hover:bg-indigo-400"
+                  disabled={enrolling}
+                  onClick={() => void handleEnroll()}
+                >
+                  {enrolling ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Enrolling…
+                    </>
+                  ) : (
+                    "Enroll now"
+                  )}
+                </Button>
+              ) : enrolled ? (
+                <Button
+                  className="w-full rounded-button bg-indigo-500 hover:bg-indigo-400"
+                  asChild
+                >
+                  <Link href={learnHref}>
+                    <Play className="h-4 w-4" />
+                    Continue learning
+                  </Link>
+                </Button>
+              ) : (
+                <Button
+                  className="w-full rounded-button bg-indigo-500 hover:bg-indigo-400"
+                  asChild
+                >
+                  <Link href="/login">Log in to enroll</Link>
+                </Button>
+              )}
+              {enrollError ? (
+                <p className="text-center text-xs text-red-600">{enrollError}</p>
+              ) : null}
               <Button
                 variant="outline"
                 className="w-full rounded-button border-indigo-200 text-indigo-700 hover:bg-indigo-50"
                 asChild
               >
-                <Link href={`/courses/${course.slug}/learn/${course.lessons[0]?.id ?? ""}`}>
-                  Try AI summary
-                </Link>
+                <Link href={learnHref}>Preview lessons</Link>
               </Button>
                 <Link
                   href="/quiz/sample-check"

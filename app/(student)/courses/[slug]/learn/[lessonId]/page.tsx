@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { MOCK_COURSES, DEMO_LESSON_MARKDOWN } from "@/lib/mock-courses";
+import { DEMO_LESSON_MARKDOWN } from "@/lib/mock-courses";
+import { fetchCourseBySlug } from "@/lib/courses-data";
 import { LessonWorkspace } from "@/components/student/LessonWorkspace";
 
 export default async function LessonPage({
@@ -8,7 +9,7 @@ export default async function LessonPage({
   params: Promise<{ slug: string; lessonId: string }>;
 }) {
   const { slug, lessonId } = await params;
-  const course = MOCK_COURSES.find((c) => c.slug === slug);
+  const course = await fetchCourseBySlug(slug);
   const lesson = course?.lessons.find((l) => l.id === lessonId);
   if (!course || !lesson) notFound();
   return (

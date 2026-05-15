@@ -16,19 +16,41 @@ npm run dev
 
 ```bash
 cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1   # Windows
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py createsuperuser
+python manage.py seed_demo_users
 python manage.py runserver
 ```
 
+Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` so Next **BFF** routes proxy auth to Django.
+
+### Auth (BFF)
+
+The browser only calls Next (`/api/auth/login`, `/register`, `/me`, `/logout`). Next forwards to Django and stores **JWT** in httpOnly cookies:
+
+| Next route | Django endpoint |
+|------------|-----------------|
+| `POST /api/auth/login` | `POST /api/auth/login/` |
+| `POST /api/auth/register` | `POST /api/auth/register/` |
+| `GET /api/auth/me` | `GET /api/auth/me/` |
+| `POST /api/auth/logout` | `POST /api/auth/logout/` |
+
+Demo accounts (after `seed_demo_users`): `student@learnai.dev`, `instructor@learnai.dev`, `admin@learnai.dev` — password `password123`.
+
+If `NEXT_PUBLIC_API_URL` is unset, auth falls back to in-memory demo users in Next.
+
+### Courses & progress
+
+- `GET /api/courses/` and `GET /api/courses/<slug>/` — published catalog (lesson `isCompleted` / `isLocked` when authenticated + enrolled).
+- `GET /api/enrollments/me/` — student enrollments with progress %.
+- `POST /api/enrollments/` — enroll (`{ "courseSlug": "..." }`).
+- `POST /api/courses/<slug>/lessons/<id>/complete/` — mark lesson complete (sequential unlock).
+- Next BFF: `/api/enrollments`, `/api/progress/complete`.
 - Admin: `http://127.0.0.1:8000/admin/` — create instructors, courses, and lessons.
-- Published courses API (JSON aligned with the frontend `Course` type):
-  - `GET /api/courses/`
-  - `GET /api/courses/<slug>/`
+- `python manage.py seed_demo_enrollments` — enroll demo student in first published course.
 
-Environment variables (optional) are documented in the root `.env.example` and in `backend/config/settings.py` (`DJANGO_*`).
+Database: **SQLite** (`backend/db.sqlite3`) for local dev.
 
-## Status
-
-The UI is feature-complete for the current milestone (demo auth, mock data, AI route handlers in Next). The Django app provides the first real persistence layer (users with roles, courses, lessons) and read-only catalogue endpoints; wiring the Next app to prefer `backendApi` over mocks is the next integration step.
+Environment variables are documented in `.env.example` and `backend/config/settings.py` (`DJANGO_*`).

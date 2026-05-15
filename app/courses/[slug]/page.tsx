@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
-import { MOCK_COURSES } from "@/lib/mock-courses";
 import { CourseDetailView } from "@/components/student/CourseDetailView";
+import { fetchCourseBySlug } from "@/lib/courses-data";
+import { isEnrolledInCourse } from "@/lib/enrollments-data";
+import { getSessionUser } from "@/lib/get-session-user";
 
 export default async function CourseDetailPage({
   params,
@@ -8,7 +10,16 @@ export default async function CourseDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const course = MOCK_COURSES.find((c) => c.slug === slug);
+  const course = await fetchCourseBySlug(slug);
   if (!course) notFound();
-  return <CourseDetailView course={course} />;
+  const user = await getSessionUser();
+  const isEnrolled =
+    user?.role === "student" ? await isEnrolledInCourse(slug) : false;
+  return (
+    <CourseDetailView
+      course={course}
+      isEnrolled={isEnrolled}
+      canEnroll={user?.role === "student"}
+    />
+  );
 }
