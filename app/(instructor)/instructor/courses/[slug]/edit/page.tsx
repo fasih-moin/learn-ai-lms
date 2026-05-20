@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MOCK_COURSES } from "@/lib/mock-courses";
 import { CourseForm } from "@/components/instructor/CourseForm";
+import { fetchInstructorCourseBySlug } from "@/lib/instructor-courses-data";
 import { Button } from "@/components/ui/button";
 
 export default async function InstructorEditCoursePage({
@@ -10,7 +10,7 @@ export default async function InstructorEditCoursePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const course = MOCK_COURSES.find((c) => c.slug === slug);
+  const course = await fetchInstructorCourseBySlug(slug);
   if (!course) notFound();
 
   return (

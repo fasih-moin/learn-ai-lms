@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { nextApi } from "@/lib/api";
 import type { Course } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +58,7 @@ export function CourseForm({
   course?: Course;
 }) {
   const router = useRouter();
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const form = useForm<CourseFormValues>({
     resolver: zodResolver(schema),
     defaultValues:
@@ -73,10 +76,21 @@ export function CourseForm({
           },
   });
 
-  function onSubmit(values: CourseFormValues) {
-    void values.title;
-    router.push("/instructor/courses");
-    router.refresh();
+  async function onSubmit(values: CourseFormValues) {
+    setSubmitError(null);
+    try {
+      if (mode === "create") {
+        await nextApi.post("/api/instructor/courses", values);
+      } else if (course) {
+        await nextApi.patch(`/api/instructor/courses/${course.slug}`, values);
+      }
+      router.push("/instructor/courses");
+      router.refresh();
+    } catch {
+      setSubmitError(
+        "Could not save the course. Check your connection and try again.",
+      );
+    }
   }
 
   return (
@@ -213,6 +227,9 @@ export function CourseForm({
             </FormItem>
           )}
         />
+        {submitError ? (
+          <p className="text-sm text-red-600">{submitError}</p>
+        ) : null}
         <div className="flex flex-wrap gap-3">
           <Button
             type="submit"

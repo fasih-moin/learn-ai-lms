@@ -1,5 +1,9 @@
 from django.urls import path
 
+from .instructor_views import (
+    InstructorCourseDetailView,
+    InstructorCourseListCreateView,
+)
 from .views import (
     CourseDetailView,
     CourseListView,
@@ -18,4 +22,14 @@ urlpatterns = [
     ),
     path("enrollments/me/", MyEnrollmentsView.as_view(), name="enrollments-me"),
     path("enrollments/", EnrollView.as_view(), name="enrollments-create"),
+    path(
+        "instructor/courses/",
+        InstructorCourseListCreateView.as_view(),
+        name="instructor-course-list",
+    ),
+    path(
+        "instructor/courses/<slug:slug>/",
+        InstructorCourseDetailView.as_view(),
+        name="instructor-course-detail",
+    ),
 ]

@@ -11,7 +11,7 @@ export default function InstructorCreateCoursePage() {
             Create course
           </h1>
           <p className="mt-2 text-slate-600">
-            This form will POST to Django when your course API is ready.
+            Creates a course in Django. Add lessons in Django admin until the lesson builder ships.
           </p>
         </div>
         <Button asChild variant="outline" className="rounded-button">

@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_COURSES } from "@/lib/mock-courses";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -10,10 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { fetchInstructorCourses } from "@/lib/instructor-courses-data";
 
-const mine = MOCK_COURSES.slice(0, 5);
+export default async function InstructorCoursesPage() {
+  const courses = await fetchInstructorCourses();
 
-export default function InstructorCoursesPage() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -29,35 +29,47 @@ export default function InstructorCoursesPage() {
           <Link href="/instructor/courses/create">Create course</Link>
         </Button>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {mine.map((c) => (
-          <Card key={c.id} className="overflow-hidden rounded-card border-slate-200 shadow-sm">
-            <div className="relative aspect-[16/9] bg-slate-100">
-              <Image src={c.thumbnail} alt="" fill className="object-cover" sizes="400px" />
-              <Badge
-                className="absolute right-3 top-3 rounded-badge bg-white/95 text-navy-900 capitalize"
-                variant="secondary"
-              >
-                {c.status}
-              </Badge>
-            </div>
-            <CardHeader>
-              <CardTitle className="font-jakarta text-lg leading-snug">{c.title}</CardTitle>
-              <CardDescription>
-                {c.enrollmentCount.toLocaleString()} learners · {c.category}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex gap-2">
-              <Button asChild variant="outline" className="flex-1 rounded-button">
-                <Link href={`/courses/${c.slug}`}>Preview</Link>
-              </Button>
-              <Button asChild className="flex-1 rounded-button bg-indigo-500 hover:bg-indigo-400">
-                <Link href={`/instructor/courses/${c.slug}/edit`}>Edit</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {courses.length === 0 ? (
+        <p className="rounded-card border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600">
+          No courses yet.{" "}
+          <Link href="/instructor/courses/create" className="font-medium text-indigo-600 hover:underline">
+            Create your first course
+          </Link>
+          .
+        </p>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {courses.map((c) => (
+            <Card key={c.id} className="overflow-hidden rounded-card border-slate-200 shadow-sm">
+              <div className="relative aspect-[16/9] bg-slate-100">
+                {c.thumbnail ? (
+                  <Image src={c.thumbnail} alt="" fill className="object-cover" sizes="400px" />
+                ) : null}
+                <Badge
+                  className="absolute right-3 top-3 rounded-badge bg-white/95 text-navy-900 capitalize"
+                  variant="secondary"
+                >
+                  {c.status}
+                </Badge>
+              </div>
+              <CardHeader>
+                <CardTitle className="font-jakarta text-lg leading-snug">{c.title}</CardTitle>
+                <CardDescription>
+                  {c.enrollmentCount.toLocaleString()} learners · {c.category}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex gap-2">
+                <Button asChild variant="outline" className="flex-1 rounded-button">
+                  <Link href={`/courses/${c.slug}`}>Preview</Link>
+                </Button>
+                <Button asChild className="flex-1 rounded-button bg-indigo-500 hover:bg-indigo-400">
+                  <Link href={`/instructor/courses/${c.slug}/edit`}>Edit</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
