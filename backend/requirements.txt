@@ -2,3 +2,4 @@ Django>=6.0,<7
 djangorestframework>=3.16
 django-cors-headers>=4.6
 djangorestframework-simplejwt>=5.4
+dj-database-url>=2.2

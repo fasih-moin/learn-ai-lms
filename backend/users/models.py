@@ -40,6 +40,11 @@ class User(AbstractUser):
         default=Roles.STUDENT,
     )
     avatar_url = models.URLField(blank=True, null=True)
+    headline = models.CharField(max_length=120, blank=True)
+    bio = models.TextField(max_length=500, blank=True)
+    notify_digest = models.BooleanField(default=True)
+    notify_deadlines = models.BooleanField(default=True)
+    notify_marketing = models.BooleanField(default=False)
 
     objects = UserManager()
 
@@ -48,3 +53,74 @@ class User(AbstractUser):
 
     class Meta:
         db_table = "users_user"
+
+    def __str__(self) -> str:
+        return self.email
+
+
+class InstructorApplication(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="instructor_applications",
+    )
+    expertise = models.CharField(max_length=200)
+    motivation = models.TextField(max_length=2000, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="applications_reviewed",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} ({self.status})"
+
+
+class Notification(models.Model):
+    class Types(models.TextChoices):
+        INFO = "info", "Info"
+        WARNING = "warning", "Warning"
+        SUCCESS = "success", "Success"
+        DEADLINE = "deadline", "Deadline"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    message = models.CharField(max_length=300)
+    type = models.CharField(max_length=20, choices=Types.choices, default=Types.INFO)
+    link = models.CharField(max_length=300, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "is_read"])]
+
+    def __str__(self) -> str:
+        return f"{self.user.email}: {self.message[:40]}"
+
+
+def notify(user, message: str, type: str = Notification.Types.INFO, link: str = "") -> None:
+    """Create an in-app notification for `user` (no-op when user is None)."""
+    if user is None:
+        return
+    Notification.objects.create(user=user, message=message[:300], type=type, link=link)
