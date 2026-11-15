@@ -50,24 +50,44 @@ const baseQuestions: QuizQuestion[] = [
   },
 ];
 
+function quiz(
+  id: string,
+  title: string,
+  timeLimit: number,
+  course: { id: string; slug: string; title: string },
+  questions: QuizQuestion[],
+): Quiz {
+  return {
+    id,
+    title,
+    timeLimit,
+    passPercent: 70,
+    isPublished: true,
+    questionCount: questions.length,
+    courseId: course.id,
+    courseSlug: course.slug,
+    courseTitle: course.title,
+    bestScore: null,
+    questions,
+  };
+}
+
+/** Demo-mode quizzes (answer key included; the demo backend strips it). */
 export const MOCK_QUIZZES: Record<string, Quiz> = {
-  "sample-check": {
-    id: "sample-check",
-    title: "Foundations checkpoint",
-    timeLimit: 600,
-    courseId: "c-1",
-    questions: baseQuestions.map((q) => ({ ...q })),
-  },
-  "quiz-1": {
-    id: "quiz-1",
-    title: "Quick knowledge check",
-    timeLimit: 300,
-    courseId: "c-2",
-    questions: baseQuestions.slice(0, 3).map((q, i) => ({
-      ...q,
-      id: `q1-${i}`,
-    })),
-  },
+  "sample-check": quiz(
+    "sample-check",
+    "Foundations checkpoint",
+    600,
+    { id: "c-1", slug: "generative-ai-bootcamp", title: "Generative AI Bootcamp" },
+    baseQuestions.map((q) => ({ ...q })),
+  ),
+  "quiz-1": quiz(
+    "quiz-1",
+    "Quick knowledge check",
+    300,
+    { id: "c-2", slug: "ml-foundations", title: "Machine Learning Foundations" },
+    baseQuestions.slice(0, 3).map((q, i) => ({ ...q, id: `q1-${i}` })),
+  ),
 };
 
 export function getQuiz(quizId: string): Quiz | undefined {

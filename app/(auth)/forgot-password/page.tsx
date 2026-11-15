@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Loader2, Mail } from "lucide-react";
+import { apiErrorMessage, nextApi } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -31,9 +32,15 @@ export default function ForgotPasswordPage() {
     defaultValues: { email: "" },
   });
 
-  function onSubmit(data: FormValues) {
-    void data.email;
-    setDone(true);
+  async function onSubmit(data: FormValues) {
+    try {
+      await nextApi.post("/api/lms/auth/password/reset", { email: data.email });
+      setDone(true);
+    } catch (err) {
+      form.setError("root", {
+        message: apiErrorMessage(err, "Could not send the reset email. Please try again."),
+      });
+    }
   }
 
   return (
@@ -41,7 +48,7 @@ export default function ForgotPasswordPage() {
       <div>
         <h2 className="font-jakarta text-2xl font-bold text-navy-900">Reset password</h2>
         <p className="mt-2 text-sm text-slate-600">
-          UI only — Django will send reset links when the endpoint is connected.
+          Enter your account email and we will send you a link to choose a new password.
         </p>
       </div>
       {done ? (
@@ -52,7 +59,7 @@ export default function ForgotPasswordPage() {
               Check your inbox
             </CardTitle>
             <CardDescription className="text-emerald-900/90">
-              If an account exists for that email, you will receive reset instructions.
+              If an account exists for that email, a reset link is on its way. It expires in one hour.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -82,6 +89,9 @@ export default function ForgotPasswordPage() {
                 </FormItem>
               )}
             />
+            {form.formState.errors.root ? (
+              <p className="text-sm text-danger">{form.formState.errors.root.message}</p>
+            ) : null}
             <Button
               type="submit"
               className="w-full rounded-button bg-indigo-500 hover:bg-indigo-400"

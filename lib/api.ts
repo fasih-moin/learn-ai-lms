@@ -1,21 +1,9 @@
 import axios, { type AxiosError } from "axios";
 
-const backendBase =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/?$/, "") ?? "";
-
 /**
- * Django / external REST API. Tokens are httpOnly on this origin; attach
- * Authorization in a Next.js Route Handler (BFF) when the backend cannot
- * accept cross-site cookies.
+ * Same-origin client for Next.js `app/api/*` routes. The browser never talks
+ * to Django directly: `/api/lms/*` proxies to it with the httpOnly session.
  */
-export const backendApi = axios.create({
-  baseURL: backendBase,
-  timeout: 30_000,
-  headers: { "Content-Type": "application/json" },
-  withCredentials: true,
-});
-
-/** Same-origin Next.js `app/api/*` routes (AI, auth cookie session, etc.). */
 export const nextApi = axios.create({
   baseURL: "",
   timeout: 120_000,
@@ -23,26 +11,31 @@ export const nextApi = axios.create({
   withCredentials: true,
 });
 
-function isBrowser(): boolean {
-  return typeof window !== "undefined";
-}
-
-backendApi.interceptors.response.use(
-  (res) => res,
-  (err: AxiosError) => {
-    if (isBrowser() && err.response?.status === 401) {
-      window.location.href = "/login";
-    }
-    return Promise.reject(err);
-  },
-);
-
 nextApi.interceptors.response.use(
   (res) => res,
   (err: AxiosError) => {
-    if (isBrowser() && err.response?.status === 401) {
+    const url = err.config?.url ?? "";
+    // A 401 from the auth endpoints is an ordinary "wrong password" answer —
+    // only bounce to the login page when an established session has expired.
+    const isAuthCall = url.startsWith("/api/auth/");
+    if (
+      typeof window !== "undefined" &&
+      err.response?.status === 401 &&
+      !isAuthCall &&
+      !window.location.pathname.startsWith("/login")
+    ) {
       window.location.href = "/login";
     }
     return Promise.reject(err);
   },
 );
+
+/** Best human-readable message for a failed `nextApi` call. */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { error?: unknown } | undefined;
+    if (typeof data?.error === "string" && data.error) return data.error;
+    if (!err.response) return "Network error. Check your connection and try again.";
+  }
+  return fallback;
+}

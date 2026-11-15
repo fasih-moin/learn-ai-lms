@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api";
 import { dashboardPathForRole } from "@/lib/auth";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -57,9 +58,9 @@ export default function RegisterPage() {
         email: values.email,
         password: values.password,
       });
-    } catch {
+    } catch (err) {
       form.setError("root", {
-        message: "Could not create account. That email may already be in use.",
+        message: apiErrorMessage(err, "Could not create your account. Please try again."),
       });
     }
   }
@@ -169,6 +170,7 @@ export default function RegisterPage() {
                 <FormControl>
                   <input
                     type="checkbox"
+                    id="accept-terms"
                     className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600"
                     checked={field.value}
                     onChange={(e) => field.onChange(e.target.checked)}

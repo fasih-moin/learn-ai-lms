@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import type { Course } from "@/lib/types";
-import { MOCK_COURSES } from "@/lib/mock-courses";
 
 type Filters = {
   levels: string[];
@@ -12,8 +11,8 @@ type Filters = {
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 
-export function useCourses(initial?: Course[]) {
-  const source = initial ?? MOCK_COURSES;
+export function useCourses(initial: Course[]) {
+  const source = initial;
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>({
     levels: [],

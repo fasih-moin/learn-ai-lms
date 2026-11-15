@@ -9,7 +9,7 @@ export default async function CoursesSectionLayout({
   children: React.ReactNode;
 }) {
   const user = await getSessionUser();
-  if (user?.role === "student") {
+  if (user) {
     return <AppShell user={user}>{children}</AppShell>;
   }
   return (

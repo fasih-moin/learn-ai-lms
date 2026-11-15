@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api";
 import { dashboardPathForRole } from "@/lib/auth";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -43,9 +44,9 @@ export default function LoginPage() {
   async function onSubmit(values: FormValues) {
     try {
       await login(values.email, values.password);
-    } catch {
+    } catch (err) {
       form.setError("root", {
-        message: "Invalid email or password. Try the demo accounts shown on the left.",
+        message: apiErrorMessage(err, "Could not log in. Please try again."),
       });
     }
   }

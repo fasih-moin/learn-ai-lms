@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, GraduationCap, LogOut, Menu, Search } from "lucide-react";
+import { GraduationCap, LayoutDashboard, LogOut, Menu, Search, UserRound } from "lucide-react";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/useAuth";
-import { MOCK_NAV_NOTIFICATIONS } from "@/lib/mock-notifications";
+import { NotificationsMenu } from "@/components/layout/NotificationsMenu";
+import { dashboardPathForRole } from "@/lib/auth";
+import { initials } from "@/lib/format";
 
 const publicLinks = [
   { href: "/courses", label: "Courses" },
@@ -56,8 +58,19 @@ export function Navbar({
           : "border-slate-200 bg-white/95 md:top-0",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2">
+      <div
+        className={cn(
+          "flex h-16 items-center gap-4 px-4 sm:px-6",
+          variant === "public" && "mx-auto max-w-6xl",
+        )}
+      >
+        <Link
+          href="/"
+          className={cn(
+            "flex shrink-0 items-center gap-2",
+            variant === "authenticated" && "md:hidden",
+          )}
+        >
           <span className="flex h-9 w-9 items-center justify-center rounded-button bg-indigo-500 text-white">
             <GraduationCap className="h-5 w-5" />
           </span>
@@ -101,7 +114,7 @@ export function Navbar({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 name="q"
-                placeholder="Search courses, lessons, people…"
+                placeholder="Search courses…"
                 className="rounded-button pl-9"
                 aria-label="Search"
                 defaultValue=""
@@ -140,72 +153,67 @@ export function Navbar({
                         {l.label}
                       </Link>
                     ))}
-                    <Link
-                      href="/login"
-                      className="rounded-lg px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-slate-100"
-                      onClick={() => setPublicMenuOpen(false)}
-                    >
-                      Log in
-                    </Link>
-                    <Button
-                      asChild
-                      className="mt-2 rounded-button bg-indigo-500 hover:bg-indigo-400"
-                    >
-                      <Link href="/register" onClick={() => setPublicMenuOpen(false)}>
-                        Get started
-                      </Link>
-                    </Button>
+                    {user ? (
+                      <Button
+                        asChild
+                        className="mt-2 rounded-button bg-indigo-500 hover:bg-indigo-400"
+                      >
+                        <Link
+                          href={dashboardPathForRole(user.role)}
+                          onClick={() => setPublicMenuOpen(false)}
+                        >
+                          Go to dashboard
+                        </Link>
+                      </Button>
+                    ) : (
+                      <>
+                        <Link
+                          href="/login"
+                          className="rounded-lg px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-slate-100"
+                          onClick={() => setPublicMenuOpen(false)}
+                        >
+                          Log in
+                        </Link>
+                        <Button
+                          asChild
+                          className="mt-2 rounded-button bg-indigo-500 hover:bg-indigo-400"
+                        >
+                          <Link href="/register" onClick={() => setPublicMenuOpen(false)}>
+                            Get started
+                          </Link>
+                        </Button>
+                      </>
+                    )}
                   </nav>
                 </SheetContent>
               </Sheet>
-              <Button variant="ghost" asChild className="hidden sm:inline-flex">
-                <Link href="/login">Log in</Link>
-              </Button>
-              <Button
-                asChild
-                className="hidden rounded-button bg-indigo-500 hover:bg-indigo-400 sm:inline-flex"
-              >
-                <Link href="/register">Get started</Link>
-              </Button>
-              <Button
-                asChild
-                className="rounded-button bg-indigo-500 hover:bg-indigo-400 sm:hidden"
-              >
-                <Link href="/register">Start</Link>
-              </Button>
+              {user ? (
+                <Button asChild className="rounded-button bg-indigo-500 hover:bg-indigo-400">
+                  <Link href={dashboardPathForRole(user.role)}>Dashboard</Link>
+                </Button>
+              ) : (
+                <>
+                  <Button variant="ghost" asChild className="hidden sm:inline-flex">
+                    <Link href="/login">Log in</Link>
+                  </Button>
+                  <Button
+                    asChild
+                    className="hidden rounded-button bg-indigo-500 hover:bg-indigo-400 sm:inline-flex"
+                  >
+                    <Link href="/register">Get started</Link>
+                  </Button>
+                  <Button
+                    asChild
+                    className="rounded-button bg-indigo-500 hover:bg-indigo-400 sm:hidden"
+                  >
+                    <Link href="/register">Start</Link>
+                  </Button>
+                </>
+              )}
             </>
           ) : user ? (
             <>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative">
-                    <Bell className="h-5 w-5 text-slate-600" />
-                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-500" />
-                    <span className="sr-only">Notifications</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80">
-                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {MOCK_NAV_NOTIFICATIONS.map((n) => (
-                    <DropdownMenuItem
-                      key={n.id}
-                      className="flex cursor-default flex-col items-start gap-1 whitespace-normal py-3"
-                    >
-                      <span className="text-sm text-navy-900">{n.message}</span>
-                      <span className="text-xs text-slate-500">
-                        {new Date(n.createdAt).toLocaleString()}
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard" className="w-full cursor-pointer">
-                      View activity
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <NotificationsMenu />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -214,11 +222,7 @@ export function Navbar({
                   >
                     <Avatar className="h-9 w-9 border border-slate-200">
                       <AvatarFallback className="bg-indigo-100 text-indigo-700">
-                        {user.name
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")
-                          .slice(0, 2)}
+                        {initials(user.name)}
                       </AvatarFallback>
                     </Avatar>
                   </Button>
@@ -234,7 +238,16 @@ export function Navbar({
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link href="/profile">Profile</Link>
+                    <Link href={dashboardPathForRole(user.role)}>
+                      <LayoutDashboard className="mr-2 h-4 w-4" />
+                      Dashboard
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">
+                      <UserRound className="mr-2 h-4 w-4" />
+                      Profile
+                    </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void logout()}>
                     <LogOut className="mr-2 h-4 w-4" />

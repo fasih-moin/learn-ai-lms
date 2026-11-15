@@ -1,5 +1,27 @@
 import type { Course, User } from "@/lib/types";
 
+export const DEMO_LESSON_MARKDOWN = `
+# Attention in sequence models
+
+Attention lets a model focus on different positions when producing each token in the output.
+Self-attention compares each position in a sequence to every other position.
+
+Key ideas:
+- Query, key, and value projections
+- Scaled dot-product scores
+- Multi-head attention for diverse representation subspaces
+
+Transformers stack self-attention and feed-forward blocks, using residual connections and layer normalization.
+`;
+
+export const DEMO_TRANSCRIPT = `[00:00] Welcome back. In this segment we connect the intuition of attention to the tensor operations you will implement in the lab.
+
+[00:42] Each token produces a query vector and a key vector through learned linear projections. The dot product measures compatibility.
+
+[01:18] We scale by the square root of the head dimension to keep softmax gradients stable as dimensionality grows.
+
+[01:55] Multi-head attention repeats this process in parallel subspaces so the model can capture complementary patterns.`;
+
 const instructor: User = {
   id: "ins-1",
   name: "Dr. Priya Shah",
@@ -18,16 +40,21 @@ const instructor2: User = {
   createdAt: "2024-02-02T00:00:00.000Z",
 };
 
+export const SAMPLE_VIDEO_URL =
+  "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+
 function lessons(prefix: string, n: number) {
   return Array.from({ length: n }, (_, i) => ({
     id: `${prefix}-l${i + 1}`,
     title: `Lesson ${i + 1}: Core concepts`,
     type: "video" as const,
     duration: 12 + i * 3,
-    videoUrl: "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    content: null,
+    videoUrl: SAMPLE_VIDEO_URL,
+    content: DEMO_LESSON_MARKDOWN,
+    transcript: DEMO_TRANSCRIPT,
     isCompleted: i === 0,
-    isLocked: i > 2,
+    isLocked: i > 1,
+    isPreview: i === 0,
   }));
 }
 
@@ -148,16 +175,3 @@ export const MOCK_COURSES: Course[] = [
   },
 ];
 
-export const DEMO_LESSON_MARKDOWN = `
-# Attention in sequence models
-
-Attention lets a model focus on different positions when producing each token in the output.
-Self-attention compares each position in a sequence to every other position.
-
-Key ideas:
-- Query, key, and value projections
-- Scaled dot-product scores
-- Multi-head attention for diverse representation subspaces
-
-Transformers stack self-attention and feed-forward blocks, using residual connections and layer normalization.
-`;
