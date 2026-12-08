@@ -1,33 +1,27 @@
 # LearnAI LMS
 
-An open-source learning platform for AI and technical skills. **Next.js 15** powers the UI; **Django REST Framework** provides auth, courses, enrollments, and progress—with a **BFF** (Backend-for-Frontend) layer so the browser never talks to Django directly.
+An open-source learning platform for AI and technical skills. **Next.js 15** powers the UI; **Django REST Framework** provides the data and business rules, behind a **BFF** (Backend-for-Frontend) layer so the browser never talks to Django directly and never sees a token.
 
-Built for students, instructors, and admins, with optional AI study helpers (summaries, recommendations, lesson chat).
+Built for students, instructors and admins, with optional AI study helpers powered by Claude.
 
 ---
 
 ## Features
 
-| Role | Capabilities |
-|------|----------------|
-| **Student** | Catalog, enroll, lesson workspace (video, notes, transcript, discussion), progress tracking, quizzes UI, certificates UI, profile |
-| **Instructor** | Dashboard, analytics, **create/edit courses** (draft or published), course list |
-| **Admin** | Platform dashboard, user/course tables, instructor approval queue UI |
-| **AI** | Next.js routes for summarize, quiz generation, and recommendations (Claude API when configured) |
+| Role | What works |
+|------|------------|
+| **Student** | Catalog and search, enroll, lesson workspace (video, Markdown lesson text, transcript, private notes, threaded discussion with reporting), sequential progress, server-graded quizzes, certificates issued at 100% with a public verification page, course reviews, notifications |
+| **Instructor** | Dashboard and analytics from real enrollments, create/edit/delete courses, **lesson manager** (add, edit, reorder, delete), **quiz builder** (with AI-drafted questions from a lesson), draft → publish |
+| **Admin** | Platform stats, user directory with role changes and deactivation, all-courses table (edit or delete any course), instructor application approvals, moderation of reported posts |
+| **Everyone** | Profile, password change, password reset by email, notification preferences, "apply to become an instructor" |
+| **AI** | Lesson summary, lesson chat assistant, practice/quiz question generation, recommendations. All routes require a login and are rate-limited. |
 
-### Implemented backend (SQLite)
+Rules the backend enforces:
 
-- JWT auth (register, login, me) via Next BFF + httpOnly cookies
-- Published course catalog + course detail
-- Enrollments and per-lesson progress (sequential unlock)
-- Instructor course CRUD (own courses)
-
-### Still UI-first / planned
-
-- Quizzes, certificates, notifications persisted in DB
-- Admin approval workflow backed by API
-- Cloudinary uploads, Postgres for production
-- Full instructor lesson editor in the app (lessons manageable via Django admin today)
+- Lesson video and text are only sent to enrolled learners, the course's instructor and admins. The first lesson of every course is a free preview.
+- Quiz answer keys are never sent before submission; grading happens on the server.
+- A course needs at least one lesson before it can be published. Draft courses are hidden from everyone but their instructor and admins.
+- Instructors cannot delete a course that has enrollments (admins can).
 
 ---
 
@@ -35,20 +29,25 @@ Built for students, instructors, and admins, with optional AI study helpers (sum
 
 ```mermaid
 flowchart LR
-  Browser --> Next["Next.js App + BFF"]
-  Next -->|"JWT in httpOnly cookies"| Django["Django API"]
-  Django --> SQLite[(SQLite)]
+  Browser --> Next["Next.js pages + BFF"]
+  Next -->|"JWT from httpOnly cookies"| Django["Django REST API"]
+  Next -->|"/api/ai/*"| Claude["Claude API"]
+  Django --> DB[(SQLite / Postgres)]
 ```
 
-The browser calls same-origin routes (`/api/auth/*`, `/api/enrollments`, `/api/instructor/courses`, …). Next forwards to Django with the access token from cookies.
+- Server components load data through `lib/lms.ts`.
+- Browser code calls `/api/lms/<path>`, a single proxy that forwards to Django `/api/<path>/` with the visitor's session (`app/api/lms/[...path]/route.ts`).
+- `/api/auth/*` handles login, register, logout and `me`, and sets the cookies.
+- `middleware.ts` refreshes an expired access token before a page renders.
+- With no `NEXT_PUBLIC_API_URL`, the UI runs on read-only in-memory demo data (`lib/demo-backend.ts`).
 
 ---
 
 ## Tech stack
 
-**Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod, Zustand, Recharts  
+**Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod, Zustand, Recharts, `@anthropic-ai/sdk`
 
-**Backend:** Django 6, Django REST Framework, SimpleJWT, django-cors-headers, SQLite  
+**Backend:** Django 6, Django REST Framework, SimpleJWT, django-cors-headers, dj-database-url; SQLite by default
 
 ---
 
@@ -56,13 +55,12 @@ The browser calls same-origin routes (`/api/auth/*`, `/api/enrollments`, `/api/i
 
 - **Node.js** 20+
 - **Python** 3.11+ (3.13 tested)
-- **npm** (or pnpm/yarn)
 
 ---
 
 ## Quick start
 
-### 1. Clone and configure
+### 1. Configure
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/learn-ai-lms.git
@@ -70,13 +68,7 @@ cd learn-ai-lms
 cp .env.example .env.local
 ```
 
-Set in `.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-Optional: add `ANTHROPIC_API_KEY` for live AI routes (otherwise AI endpoints use fallbacks).
+`.env.local` needs at least `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`. Add `ANTHROPIC_API_KEY` to enable the AI features.
 
 ### 2. Backend (terminal 1)
 
@@ -91,14 +83,11 @@ python -m venv .venv
 
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py seed_demo_users
-python manage.py seed_sample_course
-python manage.py seed_demo_enrollments
+python manage.py seed_demo      # users, 6 courses, quizzes, enrollments, reviews; safe to re-run
 python manage.py runserver
 ```
 
-Django admin: [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)  
-API root: [http://127.0.0.1:8000/api/courses/](http://127.0.0.1:8000/api/courses/)
+Django admin: <http://127.0.0.1:8000/admin/>
 
 ### 3. Frontend (terminal 2)
 
@@ -107,15 +96,20 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open <http://localhost:3000>.
 
 ### Demo accounts
 
-| Email | Password | Role |
-|-------|----------|------|
-| `student@learnai.dev` | `password123` | Student |
-| `instructor@learnai.dev` | `password123` | Instructor |
-| `admin@learnai.dev` | `password123` | Admin |
+Password for all: `password123`
+
+| Email | Role |
+|-------|------|
+| `student@learnai.dev` | Student |
+| `instructor@learnai.dev` | Instructor |
+| `priya@learnai.dev` | Instructor |
+| `admin@learnai.dev` | Admin |
+
+Password-reset emails print to the Django console unless SMTP is configured.
 
 ---
 
@@ -123,68 +117,99 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```
 learn-ai-lms/
-├── app/                    # Next.js App Router (pages + BFF routes)
-│   ├── api/                # Auth, enrollments, progress, instructor, AI
-│   ├── (student)/          # Dashboard, profile, certificates, lessons
-│   ├── (instructor)/       # Instructor console
+├── app/
+│   ├── api/auth/           # Session endpoints (set httpOnly cookies)
+│   ├── api/lms/[...path]/  # Proxy to Django for browser code
+│   ├── api/ai/             # Claude-backed routes
+│   ├── (student)/          # Dashboard, certificates
+│   ├── (account)/          # Profile, quiz sessions (any role)
+│   ├── (instructor)/       # Instructor console (admins allowed)
 │   ├── (admin)/            # Admin console
-│   └── courses/            # Public catalog + course detail
-├── components/             # UI by domain (student, instructor, admin, ai)
-├── lib/                    # API client, auth, data fetchers, types, mocks
-├── backend/
-│   ├── config/             # Django settings & URLs
-│   ├── users/              # Custom user model + auth API
-│   └── courses/            # Courses, lessons, enrollments, progress
-└── .env.example
+│   ├── courses/            # Catalog, course page, lesson workspace
+│   └── certificates/[code] # Public certificate verification
+├── components/             # UI by domain (student, instructor, admin, ai, shared)
+├── lib/                    # lms.ts data access, auth, types, demo backend
+├── middleware.ts           # Access-token refresh
+└── backend/
+    ├── config/             # Settings and URLs
+    ├── users/              # User model, auth, notifications, applications, admin API
+    └── courses/            # Courses, lessons, enrollments, quizzes, certificates,
+                            # reviews, notes, discussions, instructor API
 ```
 
 ---
 
 ## API overview
 
-### Auth (BFF → Django)
+All Django routes are under `/api/`. From the browser, call them as `/api/lms/<same path>`.
 
-| Next (browser) | Django |
-|----------------|--------|
-| `POST /api/auth/login` | `POST /api/auth/login/` |
-| `POST /api/auth/register` | `POST /api/auth/register/` |
-| `GET /api/auth/me` | `GET /api/auth/me/` |
-| `POST /api/auth/logout` | `POST /api/auth/logout/` |
+### Auth and account
 
-### Courses & learning
+| Route | Description |
+|-------|-------------|
+| `POST auth/register/`, `auth/login/`, `auth/logout/` | Via Next `/api/auth/*` only |
+| `GET/PATCH auth/me/` | Profile and notification preferences |
+| `POST auth/password/change/` | Change password |
+| `POST auth/password/reset/`, `auth/password/reset/confirm/` | Reset by email |
+| `GET notifications/`, `POST notifications/read/` | Notifications |
+| `GET/POST instructor-applications/me/` | Apply to teach |
 
-| Django | Description |
-|--------|-------------|
-| `GET /api/courses/` | Published catalog |
-| `GET /api/courses/<slug>/` | Course detail (progress-aware when enrolled) |
-| `GET /api/enrollments/me/` | Current user enrollments |
-| `POST /api/enrollments/` | Enroll `{ "courseSlug": "..." }` |
-| `POST /api/courses/<slug>/lessons/<id>/complete/` | Mark lesson complete |
+### Learning
 
-### Instructor (auth required)
+| Route | Description |
+|-------|-------------|
+| `GET courses/?q=` | Published catalog and search |
+| `GET courses/<slug>/` | Course detail (lesson content only with access) |
+| `POST enrollments/`, `GET enrollments/me/` | Enroll (`{ "courseSlug": "…" }`), my enrollments |
+| `POST courses/<slug>/lessons/<id>/complete/` | Mark a lesson complete |
+| `GET/POST courses/<slug>/reviews/` | Reviews |
+| `GET/PUT lessons/<id>/note/` | Private lesson note |
+| `GET/POST lessons/<id>/discussion/`, `DELETE discussion/<id>/`, `POST discussion/<id>/flag/` | Discussion |
+| `GET quizzes/`, `GET quizzes/<id>/`, `POST quizzes/<id>/submit/` | Quizzes |
+| `GET certificates/me/`, `GET certificates/<code>/` | Certificates (verification is public) |
+| `GET student/dashboard/` | Student dashboard data |
 
-| Django | Description |
-|--------|-------------|
-| `GET /api/instructor/courses/` | List own courses (all statuses) |
-| `POST /api/instructor/courses/` | Create course |
-| `GET/PATCH/DELETE /api/instructor/courses/<slug>/` | Manage own course |
+### Instructor (instructors and admins)
 
-Next BFF mirrors instructor routes under `/api/instructor/courses`.
+| Route | Description |
+|-------|-------------|
+| `GET instructor/stats/` | Dashboard and analytics numbers |
+| `GET/POST instructor/courses/` | Own courses (admins: all), create |
+| `GET/PATCH/DELETE instructor/courses/<slug>/` | Manage a course |
+| `GET/POST instructor/courses/<slug>/lessons/` | Lessons |
+| `POST instructor/courses/<slug>/lessons/reorder/` | `{ "order": [ids…] }` |
+| `PATCH/DELETE instructor/lessons/<id>/` | Edit or delete a lesson |
+| `GET/POST instructor/courses/<slug>/quizzes/` | Quizzes with answer keys |
+| `GET/PUT/DELETE instructor/quizzes/<id>/` | Edit a quiz (PUT replaces the questions) |
+
+### Admin
+
+| Route | Description |
+|-------|-------------|
+| `GET admin/stats/` | Platform stats |
+| `GET admin/users/?q=&role=`, `PATCH admin/users/<id>/` | Users, change `role` / `isActive` |
+| `GET admin/instructor-applications/`, `PATCH …/<id>/` | Approve or reject (`{ "status": "approved" }`) |
+| `GET admin/flags/`, `PATCH admin/flags/<id>/` | Reported posts (`{ "action": "remove" \| "dismiss" }`) |
 
 ---
 
 ## Environment variables
 
-| Variable | Where | Purpose |
-|----------|--------|---------|
-| `NEXT_PUBLIC_API_URL` | `.env.local` | Django base URL for BFF |
-| `DJANGO_API_URL` | optional | Server-only override |
-| `DJANGO_SECRET_KEY` | backend env | Production secret |
-| `DJANGO_DEBUG` | backend env | `0` in production |
-| `DJANGO_CORS_ALLOWED_ORIGINS` | backend env | Frontend origin(s) |
-| `ANTHROPIC_API_KEY` | `.env.local` | AI features (optional) |
+See [`.env.example`](.env.example) for all of them with comments.
 
-Without `NEXT_PUBLIC_API_URL`, the UI falls back to **in-memory demo data** for auth and courses.
+| Variable | Where | Purpose |
+|----------|-------|---------|
+| `NEXT_PUBLIC_API_URL` | `.env.local` | Django base URL. Unset = demo mode |
+| `DJANGO_API_URL` | `.env.local` | Optional server-only override |
+| `ANTHROPIC_API_KEY` | `.env.local` | Enables AI features |
+| `ANTHROPIC_MODEL` | `.env.local` | Model for AI features (default `claude-haiku-4-5`) |
+| `DEMO_SESSION_SECRET` | `.env.local` | Signs demo-mode sessions |
+| `DJANGO_SECRET_KEY` | backend | Required when `DJANGO_DEBUG=0` |
+| `DJANGO_DEBUG` | backend | `0` in production |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS` | backend | Hosts and frontend origins |
+| `DATABASE_URL` | backend | e.g. Postgres; SQLite when unset |
+| `FRONTEND_URL` | backend | Used in password-reset links |
+| `DJANGO_EMAIL_*`, `DJANGO_DEFAULT_FROM_EMAIL` | backend | SMTP; console output when unset |
 
 ---
 
@@ -195,31 +220,28 @@ Without `NEXT_PUBLIC_API_URL`, the UI falls back to **in-memory demo data** for 
 npm run dev          # Development server
 npm run build        # Production build
 npm run lint         # ESLint
+npx tsc --noEmit     # Type-check
 
-# Backend
-python manage.py migrate
-python manage.py seed_demo_users
-python manage.py seed_sample_course
-python manage.py seed_demo_enrollments
-python manage.py runserver
+# Backend (in backend/)
+python manage.py test        # API test suite
+python manage.py seed_demo   # Demo data
 ```
 
 ---
 
 ## Roadmap
 
-- [ ] Postgres + deployment guides (Vercel + Railway/Fly, etc.)
-- [ ] Quiz and certificate models + APIs
-- [ ] Admin publish/approval API
-- [ ] Instructor lesson builder in the UI
-- [ ] Media uploads (Cloudinary/S3)
-- [ ] E2E tests (Playwright)
+- [ ] Payments (paid courses show a price, but enrolling is free)
+- [ ] File uploads for avatars, covers and video (URL fields today)
+- [ ] Deployment guides (Postgres, hosting)
+- [ ] Frontend and end-to-end tests (Playwright)
+- [ ] Token blacklist on logout; shared store for AI rate limits (in-memory today)
 
 ---
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm run lint` and `npm run build` before submitting frontend changes, and ensure Django migrations are included for model changes.
+Issues and pull requests are welcome. Please run `npm run lint`, `npm run build` and `python manage.py test` before submitting, and include migrations for model changes.
 
 ---
 

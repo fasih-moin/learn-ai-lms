@@ -238,6 +238,8 @@ export interface InstructorApplication {
 
 export interface FlaggedItem {
   id: string;
+  /** Several reports can point at the same post. */
+  postId: string;
   type: "comment";
   courseTitle: string;
   lessonTitle: string;

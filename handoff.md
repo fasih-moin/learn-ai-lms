@@ -1,36 +1,40 @@
 # LearnAI LMS — Handoff
 
-_Last updated: 2026-11-15 · branch `complete-lms` (pushed to GitHub, **not merged into `master`**)_
+_Last updated: 2026-12-08 · branch `complete-lms` (**not merged into `master`**)_
 
 ## Where things stand
 
 | Area | State |
 |------|-------|
-| Django backend | **Done and tested** — 45 API tests pass (`python manage.py test`) |
-| Frontend foundation (auth, middleware, BFF proxy, AI layer) | Done, type-checks |
-| Student UI | Done, type-checks, **not yet run in a browser** |
-| Instructor UI | **Broken / not started** — still imports deleted modules and deleted routes |
-| Admin UI | **Broken / not started** — still on mock data, imports deleted modules |
-| `npm run build` | **Fails** on this branch until the instructor/admin files below are rewritten |
-| README | Out of date (still describes the old state) |
+| Django backend | Done and tested: 45 API tests pass (`python manage.py test`) |
+| Frontend foundation (auth, middleware, BFF proxy, AI layer) | Done |
+| Student UI | Done |
+| Instructor UI | Done: course form, lesson manager, quiz builder (with AI drafting), dashboard, analytics, delete |
+| Admin UI | Done: dashboard, users (role / deactivate), all courses, approvals, reported posts |
+| `npx tsc --noEmit`, `npm run lint`, `npm run build` | **All clean** |
+| README, `.env.example` | Updated |
+| End-to-end API smoke test through the Next proxy | Passed (instructor create → lessons → reorder → quiz → publish → delete; admin search, deactivate, approve application) |
+| Clicked through in a real browser | **Not yet** — see "What's left" |
 
-**The branch does not build yet.** `master` is untouched and still works as before.
-Work was stopped part-way through the frontend at the user's request.
+## Session 2026-12-08
 
-`npx tsc --noEmit` currently reports errors only in these files (delete `.next/` first to
-clear stale generated types):
-
-- `app/(admin)/admin/users/page.tsx`
-- `app/(instructor)/instructor/courses/page.tsx`
-- `app/(instructor)/instructor/courses/[slug]/edit/page.tsx`
-- `components/admin/AdminDashboardView.tsx`
-- `components/admin/ApprovalQueue.tsx`
-- `components/instructor/InstructorAnalyticsView.tsx`
-- `components/instructor/InstructorDashboardView.tsx`
-
-`components/instructor/CourseForm.tsx` compiles but is broken at runtime: it still posts to
-`/api/instructor/courses`, which was removed. It must call `/api/lms/instructor/courses`.
-`app/(admin)/admin/courses/page.tsx` compiles but still lists `MOCK_COURSES`.
+- Rewrote every instructor and admin screen on real data; removed the last imports of deleted mock modules.
+- New components: `components/instructor/{LessonManager,QuizBuilder,DeleteCourseButton,CompletionBarChart}.tsx`,
+  `components/admin/{AdminCharts,FlagQueue,AdminUsersTable}.tsx`. Dashboards/analytics are now
+  server components; only the charts are client components.
+- `CourseForm` posts to `/api/lms/instructor/courses`, auto-fills the slug from the title, adds
+  cover URL and learning outcomes, and opens the editor (Lessons tab) after create.
+- Edit page has Details / Lessons / Quizzes tabs (`?tab=` selects one) and a delete button.
+- `(instructor)` layout lets admins in, so the admin courses table links to the same editor.
+- `lib/lms.ts`: instructor/admin fetchers return `null` on API failure so pages show `LoadError`
+  instead of a misleading empty state; `fetchInstructorCourseBySlug` returns the full result so
+  404 and "API down" differ. Added `fetchAdminApplications`, `fetchAdminFlags`.
+- Backend: login now records `last_login` (JWT login skipped it, so "Last login" was always
+  empty); admin flag list includes `postId` so removing a post clears all its reports in the UI.
+  Tests extended for both.
+- Note: with the root `app/loading.tsx`, a role redirect or `notFound()` arrives inside a streamed
+  200 response, not as a 307/404 status. Behaviour is correct in the browser; don't let a
+  curl-based check mislead you.
 
 ## What was done
 
@@ -66,7 +70,7 @@ clear stale generated types):
 - **Bugs fixed**: seed output crashed on Windows consoles (`→` not encodable in cp1252);
   the sample video URL (`gtv-videos-bucket`) returns 403 and was replaced.
 
-### Frontend (this commit, work in progress)
+### Frontend (commit "WIP frontend: …", 2026-11-15)
 
 - **Expired-session crash fixed**: `middleware.ts` refreshes the access token before pages
   render. Previously, an hour after login, server components tried to write cookies
@@ -97,33 +101,16 @@ clear stale generated types):
 
 ## What's left
 
-### 1. Finish the frontend (blocks the build)
-
-1. `components/instructor/CourseForm.tsx` — point at `/api/lms/instructor/courses`, add
-   cover image URL and learning outcomes, redirect to the edit page after create.
-2. Instructor pages: read from `lib/lms.ts` (`fetchInstructorCourses`,
-   `fetchInstructorCourseBySlug`, `fetchInstructorStats`, `fetchInstructorLessons`,
-   `fetchInstructorQuizzes`); build the **lesson manager** and **quiz builder** UI on the
-   edit page; add course delete; feed dashboard/analytics from `InstructorStats`.
-3. `app/(instructor)/layout.tsx` — allow `admin` as well, so admins can open the editor.
-4. Admin pages: dashboard from `fetchAdminStats`, users table with role/active controls,
-   courses table from the instructor endpoint (admins get all courses), approvals queue and
-   flagged content from `/api/lms/admin/...`.
-5. Delete `.next/`, then get `npx tsc --noEmit`, `npm run lint`, `npm run build` clean.
-
-### 2. Verify in a browser (nothing on this branch has been clicked through)
-
-Run both servers and walk each role: register → enroll → complete lessons → certificate;
-quiz submit; review; notes; discussion + report; password reset (link prints in the Django
-console); instructor create/publish; admin approve application.
-Also confirm `next/image` accepts non-Unsplash cover URLs with `unoptimized`
-(`components/shared/CourseThumbnail.tsx`) — that is an assumption, not tested.
-
-### 3. Then
-
-- Update `README.md` and `.env.example` (new env vars: `DATABASE_URL`, `FRONTEND_URL`,
-  `DJANGO_EMAIL_*`, `ANTHROPIC_MODEL`, `DEMO_SESSION_SECRET`; `seed_demo`; new API table).
-- Merge `complete-lms` into `master`.
+1. **Click through in a browser** (nothing on this branch has been driven through a real
+   browser yet; the API flows behind each screen are verified). Walk each role: register →
+   enroll → complete lessons → certificate; quiz submit; review; notes; discussion + report →
+   admin removes it; password reset (link prints in the Django console); instructor create →
+   add lessons → reorder → build quiz (try AI drafting with an API key) → publish; admin
+   approve application, change role, deactivate. Watch the browser console for hydration
+   warnings.
+2. Confirm `next/image` with `unoptimized` accepts non-Unsplash cover URLs
+   (`components/shared/CourseThumbnail.tsx`).
+3. Merge `complete-lms` into `master`.
 
 ### Not started (out of scope so far)
 
@@ -145,7 +132,7 @@ python manage.py seed_demo
 python manage.py test                 # 45 tests
 python manage.py runserver
 
-# frontend (does not build yet on this branch — see above)
+# frontend
 npm install                           # @anthropic-ai/sdk is new
 npm run dev
 ```

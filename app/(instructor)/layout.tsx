@@ -10,6 +10,7 @@ export default async function InstructorGroupLayout({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  if (user.role !== "instructor") redirect(dashboardPathForRole(user.role));
+  // Admins share the course editor so they can fix any course.
+  if (user.role === "student") redirect(dashboardPathForRole(user.role));
   return <AppShell user={user}>{children}</AppShell>;
 }

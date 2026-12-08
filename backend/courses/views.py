@@ -763,6 +763,7 @@ class AdminFlagListView(APIView):
             data.append(
                 {
                     "id": str(flag.pk),
+                    "postId": str(flag.post_id),
                     "type": "comment",
                     "courseTitle": flag.post.lesson.course.title,
                     "lessonTitle": flag.post.lesson.title,

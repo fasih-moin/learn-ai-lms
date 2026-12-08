@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseForm } from "@/components/instructor/CourseForm";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Create course" };
 
 export default function InstructorCreateCoursePage() {
   return (
@@ -11,7 +14,7 @@ export default function InstructorCreateCoursePage() {
             Create course
           </h1>
           <p className="mt-2 text-slate-600">
-            Creates a course in Django. Add lessons in Django admin until the lesson builder ships.
+            Start with the basics. You add lessons and quizzes on the next screen.
           </p>
         </div>
         <Button asChild variant="outline" className="rounded-button">

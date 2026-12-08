@@ -367,6 +367,7 @@ class NotesAndDiscussionTests(BaseCase):
         self.client.force_authenticate(self.admin)
         flags = self.client.get("/api/admin/flags/")
         self.assertEqual(len(flags.data["flags"]), 1)
+        self.assertEqual(flags.data["flags"][0]["postId"], str(post_id))
         flag_id = flags.data["flags"][0]["id"]
         removed = self.client.patch(
             f"/api/admin/flags/{flag_id}/",

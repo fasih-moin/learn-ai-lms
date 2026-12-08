@@ -17,6 +17,8 @@ import type {
   Certificate,
   Course,
   Enrollment,
+  FlaggedItem,
+  InstructorApplication,
   InstructorLesson,
   InstructorStats,
   Quiz,
@@ -98,27 +100,29 @@ export async function fetchCertificate(code: string): Promise<Certificate | null
   return result.data?.certificate ?? null;
 }
 
-export async function fetchInstructorCourses(): Promise<Course[]> {
+/** Null when the API failed (as opposed to an empty list). */
+export async function fetchInstructorCourses(): Promise<Course[] | null> {
   const result = await lmsFetch<Course[]>("/api/instructor/courses/");
-  return Array.isArray(result.data) ? result.data : [];
+  return Array.isArray(result.data) ? result.data : null;
 }
 
-export async function fetchInstructorCourseBySlug(slug: string): Promise<Course | null> {
-  return (await lmsFetch<Course>(`/api/instructor/courses/${encodeURIComponent(slug)}/`)).data;
+/** Full result so callers can tell "not found" (404) from "API down". */
+export async function fetchInstructorCourseBySlug(slug: string): Promise<DjangoResult<Course>> {
+  return lmsFetch<Course>(`/api/instructor/courses/${encodeURIComponent(slug)}/`);
 }
 
-export async function fetchInstructorLessons(slug: string): Promise<InstructorLesson[]> {
+export async function fetchInstructorLessons(slug: string): Promise<InstructorLesson[] | null> {
   const result = await lmsFetch<{ lessons: InstructorLesson[] }>(
     `/api/instructor/courses/${encodeURIComponent(slug)}/lessons/`,
   );
-  return result.data?.lessons ?? [];
+  return result.data?.lessons ?? null;
 }
 
-export async function fetchInstructorQuizzes(slug: string): Promise<Quiz[]> {
+export async function fetchInstructorQuizzes(slug: string): Promise<Quiz[] | null> {
   const result = await lmsFetch<{ quizzes: Quiz[] }>(
     `/api/instructor/courses/${encodeURIComponent(slug)}/quizzes/`,
   );
-  return result.data?.quizzes ?? [];
+  return result.data?.quizzes ?? null;
 }
 
 export async function fetchInstructorStats(): Promise<InstructorStats | null> {
@@ -129,6 +133,17 @@ export async function fetchAdminStats(): Promise<AdminStats | null> {
   return (await lmsFetch<AdminStats>("/api/admin/stats/")).data;
 }
 
-export async function fetchAdminUsers(): Promise<AdminUser[]> {
-  return (await lmsFetch<{ users: AdminUser[] }>("/api/admin/users/")).data?.users ?? [];
+export async function fetchAdminUsers(): Promise<{ users: AdminUser[]; total: number } | null> {
+  return (await lmsFetch<{ users: AdminUser[]; total: number }>("/api/admin/users/")).data;
+}
+
+export async function fetchAdminApplications(): Promise<InstructorApplication[] | null> {
+  const result = await lmsFetch<{ applications: InstructorApplication[] }>(
+    "/api/admin/instructor-applications/?status=pending",
+  );
+  return result.data?.applications ?? null;
+}
+
+export async function fetchAdminFlags(): Promise<FlaggedItem[] | null> {
+  return (await lmsFetch<{ flags: FlaggedItem[] }>("/api/admin/flags/")).data?.flags ?? null;
 }

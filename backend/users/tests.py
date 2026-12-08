@@ -56,7 +56,8 @@ class AuthTests(APITestCase):
         self.assertEqual(weak.status_code, 400)
 
     def test_login_and_me(self):
-        make_user()
+        user = make_user()
+        self.assertIsNone(user.last_login)
         bad = self.client.post(
             "/api/auth/login/",
             {"email": "student@example.com", "password": "wrong"},
@@ -72,6 +73,8 @@ class AuthTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
         me = self.client.get("/api/auth/me/")
         self.assertEqual(me.data["user"]["email"], "student@example.com")
+        user.refresh_from_db()
+        self.assertIsNotNone(user.last_login)
 
     def test_inactive_user_cannot_log_in(self):
         user = make_user()
