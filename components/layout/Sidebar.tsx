@@ -12,6 +12,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
+  LogOut,
   Menu,
   Search,
   Settings,
@@ -20,9 +21,12 @@ import {
 import { cn } from "@/lib/utils";
 import type { User, UserRole } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/hooks/useAuth";
+import { initials } from "@/lib/format";
+import { NotificationsMenu } from "@/components/layout/NotificationsMenu";
 
 type NavItem = { href: string; label: string; icon: ReactNode };
 
@@ -32,8 +36,8 @@ function navForRole(role: UserRole): NavItem[] {
       { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard /> },
       { href: "/courses", label: "Courses", icon: <Library /> },
       { href: "/search", label: "Search", icon: <Search /> },
-      { href: "/profile", label: "Profile", icon: <Settings /> },
       { href: "/certificates", label: "Certificates", icon: <Award /> },
+      { href: "/profile", label: "Profile", icon: <Settings /> },
     ];
   }
   if (role === "instructor") {
@@ -58,6 +62,7 @@ function navForRole(role: UserRole): NavItem[] {
         label: "Search",
         icon: <Search />,
       },
+      { href: "/profile", label: "Profile", icon: <Settings /> },
     ];
   }
   return [
@@ -66,6 +71,7 @@ function navForRole(role: UserRole): NavItem[] {
     { href: "/admin/users", label: "Users", icon: <Users /> },
     { href: "/admin/courses", label: "Courses", icon: <BookOpen /> },
     { href: "/admin/approvals", label: "Approvals", icon: <ClipboardCheck /> },
+    { href: "/profile", label: "Profile", icon: <Settings /> },
   ];
 }
 
@@ -80,6 +86,7 @@ function SidebarInner({
 }) {
   const pathname = usePathname();
   const items = navForRole(role);
+  const { logout } = useAuth();
 
   return (
     <div className="flex h-full flex-col bg-navy-800 text-slate-100">
@@ -119,11 +126,7 @@ function SidebarInner({
         <div className="flex items-center gap-3 rounded-card bg-navy-900/60 p-3">
           <Avatar className="h-10 w-10 border border-navy-700">
             <AvatarFallback className="bg-indigo-500 text-xs text-white">
-              {user.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")
-                .slice(0, 2)}
+              {initials(user.name)}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
@@ -131,6 +134,14 @@ function SidebarInner({
             <p className="truncate text-xs text-slate-400">{user.email}</p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="mt-2 flex w-full items-center gap-3 rounded-button px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-navy-700 hover:text-white"
+        >
+          <LogOut className="h-4 w-4" />
+          Log out
+        </button>
       </div>
     </div>
   );
@@ -153,7 +164,9 @@ export function Sidebar({
         <span className="font-jakarta text-sm font-semibold text-navy-900">
           LearnAI
         </span>
-        <Sheet open={open} onOpenChange={setOpen}>
+        <div className="flex items-center gap-1">
+          <NotificationsMenu />
+          <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="icon" className="shrink-0">
               <Menu className="h-5 w-5" />
@@ -161,13 +174,15 @@ export function Sidebar({
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 p-0">
+            <SheetTitle className="sr-only">Navigation</SheetTitle>
             <SidebarInner
               role={role}
               user={user}
               onNavigate={() => setOpen(false)}
             />
           </SheetContent>
-        </Sheet>
+          </Sheet>
+        </div>
       </div>
     </>
   );

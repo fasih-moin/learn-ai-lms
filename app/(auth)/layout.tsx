@@ -1,5 +1,20 @@
 import { GraduationCap } from "lucide-react";
 
+import { isBackendConfigured } from "@/lib/backend-config";
+
+/**
+ * The demo logins are shown in demo mode (in-memory data), in local dev, or
+ * when a deployment opts in with SHOW_DEMO_ACCOUNTS=1. A production site on a
+ * real database hides them: those accounts include an admin.
+ */
+function showDemoAccounts(): boolean {
+  return (
+    !isBackendConfigured() ||
+    process.env.NODE_ENV !== "production" ||
+    process.env.SHOW_DEMO_ACCOUNTS === "1"
+  );
+}
+
 export default function AuthLayout({
   children,
 }: {
@@ -24,11 +39,13 @@ export default function AuthLayout({
             replaces—great instruction.
           </p>
         </div>
-        <p className="relative text-xs text-indigo-100/80">
-          Demo accounts: student@learnai.dev / instructor@learnai.dev /
-          admin@learnai.dev — password{" "}
-          <span className="font-mono">password123</span>
-        </p>
+        {showDemoAccounts() ? (
+          <p className="relative text-xs text-indigo-100/80">
+            Demo accounts: student@learnai.dev / instructor@learnai.dev /
+            admin@learnai.dev — password{" "}
+            <span className="font-mono">password123</span>
+          </p>
+        ) : null}
       </div>
       <div className="flex flex-1 items-center justify-center bg-white px-6 py-12">
         <div className="w-full max-w-md">{children}</div>

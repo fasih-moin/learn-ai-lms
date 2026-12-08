@@ -35,7 +35,7 @@ export function VideoPlayer({ src, poster, className }: VideoPlayerProps) {
   const togglePlay = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    if (el.paused) void el.play();
+    if (el.paused) el.play().catch(() => setPlaying(false));
     else el.pause();
   }, []);
 

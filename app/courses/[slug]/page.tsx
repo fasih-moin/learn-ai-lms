@@ -1,25 +1,22 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CourseDetailView } from "@/components/student/CourseDetailView";
-import { fetchCourseBySlug } from "@/lib/courses-data";
-import { isEnrolledInCourse } from "@/lib/enrollments-data";
 import { getSessionUser } from "@/lib/get-session-user";
+import { fetchCourseBySlug } from "@/lib/lms";
 
-export default async function CourseDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const course = await fetchCourseBySlug(slug);
+  return course
+    ? { title: course.title, description: course.description.slice(0, 160) }
+    : { title: "Course not found" };
+}
+
+export default async function CourseDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const [course, user] = await Promise.all([fetchCourseBySlug(slug), getSessionUser()]);
   if (!course) notFound();
-  const user = await getSessionUser();
-  const isEnrolled =
-    user?.role === "student" ? await isEnrolledInCourse(slug) : false;
-  return (
-    <CourseDetailView
-      course={course}
-      isEnrolled={isEnrolled}
-      canEnroll={user?.role === "student"}
-    />
-  );
+  return <CourseDetailView course={course} viewerRole={user?.role ?? null} />;
 }

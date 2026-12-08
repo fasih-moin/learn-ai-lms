@@ -1,31 +1,42 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { claudeUserMessage } from "@/lib/claude";
+import { aiRoute } from "@/lib/ai-route";
+import { askAi, isAiConfigured, parseModelJson } from "@/lib/ai";
 
 const bodySchema = z.object({
-  interests: z.array(z.string()).default([]),
-  enrolledCourseIds: z.array(z.string()).default([]),
+  /** Titles of courses the learner already takes. */
+  enrolled: z.array(z.string().max(200)).max(50).default([]),
+  /** Catalog courses that could be suggested next. */
+  catalog: z
+    .array(z.object({ title: z.string().max(200), category: z.string().max(120) }))
+    .max(50)
+    .default([]),
 });
 
-export async function POST(req: Request) {
-  try {
-    const json = await req.json();
-    const { interests, enrolledCourseIds } = bodySchema.parse(json);
-    const prompt = `Based on interests: ${JSON.stringify(interests)} and course ids already taken: ${JSON.stringify(enrolledCourseIds)}, recommend exactly 3 concise course topic titles (not full sentences). Return ONLY a JSON string array of 3 strings, no markdown.`;
-
-    const text = await claudeUserMessage(prompt);
-    const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    const parsed = JSON.parse(cleaned) as unknown;
-    const recommendations = Array.isArray(parsed)
-      ? parsed.slice(0, 3).map((s) => String(s))
-      : [];
-    while (recommendations.length < 3) {
-      recommendations.push("Foundations of AI Literacy");
+export function POST(req: Request) {
+  return aiRoute(req, async (body) => {
+    const { enrolled, catalog } = bodySchema.parse(body);
+    if (!isAiConfigured()) {
+      return { recommendations: [], source: "fallback" };
     }
-    return NextResponse.json({ recommendations: recommendations.slice(0, 3) });
-  } catch (e) {
-    const message =
-      e instanceof Error ? e.message : "Recommendations failed.";
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+    const text = await askAi({
+      system:
+        "You suggest study topics to learners on an AI-skills platform. Reply with ONLY " +
+        "a JSON array of exactly 3 short topic names (2-4 words each), no Markdown.",
+      messages: [
+        {
+          role: "user",
+          content:
+            `Courses I am taking: ${JSON.stringify(enrolled)}\n` +
+            `Other courses available: ${JSON.stringify(catalog)}\n` +
+            "Which 3 topics should I explore next?",
+        },
+      ],
+      maxTokens: 256,
+    });
+    const parsed = parseModelJson(text);
+    const recommendations = Array.isArray(parsed)
+      ? parsed.filter((s): s is string => typeof s === "string").slice(0, 3)
+      : [];
+    return { recommendations, source: "ai" };
+  });
 }
