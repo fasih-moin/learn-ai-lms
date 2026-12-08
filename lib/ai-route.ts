@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import { AiError } from "@/lib/claude";
+import { AiError } from "@/lib/ai";
 import { getSessionUser } from "@/lib/get-session-user";
 import type { User } from "@/lib/types";
 
@@ -22,8 +22,8 @@ function rateLimited(userId: string): boolean {
 }
 
 /**
- * Shared wrapper for `/api/ai/*`: requires a signed-in user (the API key is
- * billed per call), rate-limits, and turns failures into JSON errors.
+ * Shared wrapper for `/api/ai/*`: requires a signed-in user (every call uses
+ * the server's API key and quota), rate-limits, and turns failures into JSON errors.
  */
 export async function aiRoute(
   req: Request,

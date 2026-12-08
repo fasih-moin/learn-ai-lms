@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aiRoute } from "@/lib/ai-route";
-import { askClaude, isAiConfigured, parseModelJson } from "@/lib/claude";
+import { askAi, isAiConfigured, parseModelJson } from "@/lib/ai";
 
 const bodySchema = z.object({
   /** Titles of courses the learner already takes. */
@@ -18,7 +18,7 @@ export function POST(req: Request) {
     if (!isAiConfigured()) {
       return { recommendations: [], source: "fallback" };
     }
-    const text = await askClaude({
+    const text = await askAi({
       system:
         "You suggest study topics to learners on an AI-skills platform. Reply with ONLY " +
         "a JSON array of exactly 3 short topic names (2-4 words each), no Markdown.",

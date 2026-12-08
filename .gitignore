@@ -49,3 +49,4 @@ backend/.venv/
 backend/venv/
 
 !.env.example
+backend/staticfiles/

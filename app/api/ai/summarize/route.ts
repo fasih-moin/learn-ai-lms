@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aiRoute } from "@/lib/ai-route";
-import { askClaude, isAiConfigured } from "@/lib/claude";
+import { askAi, isAiConfigured } from "@/lib/ai";
 
 const bodySchema = z.object({
   content: z.string().min(1).max(60_000),
@@ -34,7 +34,7 @@ export function POST(req: Request) {
     if (!isAiConfigured()) {
       return { summary: extractiveSummary(content), source: "fallback" };
     }
-    const text = await askClaude({
+    const text = await askAi({
       system:
         "You write study summaries for learners. Reply with exactly 5 concise bullet " +
         'points, one per line, each starting with "- ". No title and no preamble. ' +

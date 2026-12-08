@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aiRoute } from "@/lib/ai-route";
-import { AiError, askClaude, parseModelJson } from "@/lib/claude";
+import { AiError, askAi, parseModelJson } from "@/lib/ai";
 import type { QuizQuestion } from "@/lib/types";
 
 const bodySchema = z.object({
@@ -18,7 +18,7 @@ const questionSchema = z.object({
 export function POST(req: Request) {
   return aiRoute(req, async (body) => {
     const { content, count } = bodySchema.parse(body);
-    const text = await askClaude({
+    const text = await askAi({
       system:
         "You write multiple-choice practice questions for learners. Reply with ONLY a " +
         "JSON array (no Markdown fences, no commentary). Each element is an object with " +

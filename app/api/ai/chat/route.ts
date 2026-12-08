@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aiRoute } from "@/lib/ai-route";
-import { askClaude } from "@/lib/claude";
+import { askAi } from "@/lib/ai";
 
 const bodySchema = z.object({
   lessonTitle: z.string().max(300).default(""),
@@ -19,14 +19,14 @@ const bodySchema = z.object({
 export function POST(req: Request) {
   return aiRoute(req, async (body) => {
     const { lessonTitle, lessonContent, messages } = bodySchema.parse(body);
-    // The Messages API requires the conversation to open with a user turn.
+    // Claude and Gemini both expect the conversation to open with a user turn.
     const firstUser = messages.findIndex((m) => m.role === "user");
     const turns = firstUser === -1 ? [] : messages.slice(firstUser);
     if (turns.length === 0 || turns[turns.length - 1].role !== "user") {
       throw new z.ZodError([]);
     }
 
-    const reply = await askClaude({
+    const reply = await askAi({
       system:
         "You are a patient study assistant inside an online course. Help the learner " +
         "understand the current lesson: explain concepts plainly, give short examples, " +

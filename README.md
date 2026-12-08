@@ -2,7 +2,7 @@
 
 An open-source learning platform for AI and technical skills. **Next.js 15** powers the UI; **Django REST Framework** provides the data and business rules, behind a **BFF** (Backend-for-Frontend) layer so the browser never talks to Django directly and never sees a token.
 
-Built for students, instructors and admins, with optional AI study helpers powered by Claude.
+Built for students, instructors and admins, with optional AI study helpers powered by Claude or Google Gemini (free tier).
 
 ---
 
@@ -31,7 +31,7 @@ Rules the backend enforces:
 flowchart LR
   Browser --> Next["Next.js pages + BFF"]
   Next -->|"JWT from httpOnly cookies"| Django["Django REST API"]
-  Next -->|"/api/ai/*"| Claude["Claude API"]
+  Next -->|"/api/ai/*"| AI["Claude or Gemini API"]
   Django --> DB[(SQLite / Postgres)]
 ```
 
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Tech stack
 
-**Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod, Zustand, Recharts, `@anthropic-ai/sdk`
+**Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod, Zustand, Recharts, `@anthropic-ai/sdk` (Gemini via its REST API)
 
 **Backend:** Django 6, Django REST Framework, SimpleJWT, django-cors-headers, dj-database-url; SQLite by default
 
@@ -68,7 +68,7 @@ cd learn-ai-lms
 cp .env.example .env.local
 ```
 
-`.env.local` needs at least `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`. Add `ANTHROPIC_API_KEY` to enable the AI features.
+`.env.local` needs at least `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`. Add `GEMINI_API_KEY` (free) or `ANTHROPIC_API_KEY` to enable the AI features.
 
 ### 2. Backend (terminal 1)
 
@@ -100,7 +100,10 @@ Open <http://localhost:3000>.
 
 ### Demo accounts
 
-Password for all: `password123`
+Password for all: `password123` on a local SQLite database. On a hosted
+database the seed requires `DEMO_SEED_PASSWORD` instead (see
+[Deploying to Vercel](#deploying-to-vercel)), because `admin@learnai.dev` is a
+Django superuser.
 
 | Email | Role |
 |-------|------|
@@ -120,7 +123,7 @@ learn-ai-lms/
 ├── app/
 │   ├── api/auth/           # Session endpoints (set httpOnly cookies)
 │   ├── api/lms/[...path]/  # Proxy to Django for browser code
-│   ├── api/ai/             # Claude-backed routes
+│   ├── api/ai/             # AI routes (Claude or Gemini, see lib/ai.ts)
 │   ├── (student)/          # Dashboard, certificates
 │   ├── (account)/          # Profile, quiz sessions (any role)
 │   ├── (instructor)/       # Instructor console (admins allowed)
@@ -201,15 +204,73 @@ See [`.env.example`](.env.example) for all of them with comments.
 |----------|-------|---------|
 | `NEXT_PUBLIC_API_URL` | `.env.local` | Django base URL. Unset = demo mode |
 | `DJANGO_API_URL` | `.env.local` | Optional server-only override |
-| `ANTHROPIC_API_KEY` | `.env.local` | Enables AI features |
-| `ANTHROPIC_MODEL` | `.env.local` | Model for AI features (default `claude-haiku-4-5`) |
+| `ANTHROPIC_API_KEY` | `.env.local` | Enables AI features with Claude (takes priority over Gemini) |
+| `ANTHROPIC_MODEL` | `.env.local` | Claude model (default `claude-haiku-4-5`) |
+| `GEMINI_API_KEY` | `.env.local` | Enables AI features with Gemini (free tier) when no Anthropic key is set |
+| `GEMINI_MODEL` | `.env.local` | Gemini model (default `gemini-3.5-flash-lite`; thinking models such as `gemini-3.5-flash` are slower and can cut short replies) |
 | `DEMO_SESSION_SECRET` | `.env.local` | Signs demo-mode sessions |
+| `SHOW_DEMO_ACCOUNTS` | `.env.local` | `1` shows the demo logins on the sign-in page in a production build with a real backend (hidden by default) |
 | `DJANGO_SECRET_KEY` | backend | Required when `DJANGO_DEBUG=0` |
-| `DJANGO_DEBUG` | backend | `0` in production |
+| `DJANGO_DEBUG` | backend | `0` in production (the default on Vercel) |
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS` | backend | Hosts and frontend origins |
-| `DATABASE_URL` | backend | e.g. Postgres; SQLite when unset |
+| `DATABASE_URL` | backend | e.g. Postgres; SQLite when unset (required on Vercel) |
+| `DEMO_SEED_PASSWORD` | backend | Password for `seed_demo` accounts on a non-SQLite database (12+ characters) |
 | `FRONTEND_URL` | backend | Used in password-reset links |
 | `DJANGO_EMAIL_*`, `DJANGO_DEFAULT_FROM_EMAIL` | backend | SMTP; console output when unset |
+
+---
+
+## Deploying to Vercel
+
+The repo becomes **two Vercel projects**: the Next.js app (repo root) and the
+Django API (`backend/`). The browser only talks to Next; Next calls Django
+server-side, so no CORS setup is needed.
+
+### 1. API project (`backend/`)
+
+1. At vercel.com/new, import the repo and set **Root Directory** to `backend`.
+   Vercel detects Django from `manage.py`, installs `requirements.txt`, runs
+   `collectstatic` (for the Django admin's CSS) and serves `config.wsgi`.
+2. **Storage → Create Database → Neon** (free plan, no card) and connect it to
+   this project. That sets `DATABASE_URL`. SQLite can't work here: deployed
+   files are read-only.
+3. Environment variables:
+   - `DJANGO_SECRET_KEY`: a long random string
+     (`python -c "import secrets; print(secrets.token_urlsafe(50))"`)
+   - `FRONTEND_URL`: the web project's URL, e.g. `https://learnai.vercel.app`
+   - `DJANGO_DEBUG` defaults to `0` on Vercel, and the deployment's own
+     `*.vercel.app` hostnames are allowed automatically. Add a custom domain to
+     `DJANGO_ALLOWED_HOSTS` if you use one.
+4. Create the tables and demo data once, from your machine, against the Neon
+   database. Use the **unpooled** connection string from the Neon dashboard
+   for this step:
+
+   ```bash
+   cd backend
+   # PowerShell: $env:DATABASE_URL="postgresql://..."; $env:DEMO_SEED_PASSWORD="..."
+   export DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"
+   export DEMO_SEED_PASSWORD="choose-a-strong-password"
+   python manage.py migrate
+   python manage.py seed_demo   # optional
+   ```
+
+   Run `migrate` again after deploying a change that adds migrations.
+
+### 2. Web project (repo root)
+
+1. Import the same repo again with the default Root Directory. Vercel detects
+   Next.js.
+2. Environment variables:
+   - `NEXT_PUBLIC_API_URL`: the API project's URL, e.g. `https://learnai-api.vercel.app`
+   - `GEMINI_API_KEY` (free, from https://aistudio.google.com/apikey) or
+     `ANTHROPIC_API_KEY` (paid): enables the AI study helpers. Without either,
+     summaries fall back to key points and the other AI features say they're
+     unavailable.
+3. Redeploy after changing `NEXT_PUBLIC_API_URL`: it's read at build time.
+
+Notes: password-reset emails go to the API's function logs until
+`DJANGO_EMAIL_*` is set, and the demo logins aren't shown on the sign-in page
+unless `SHOW_DEMO_ACCOUNTS=1`.
 
 ---
 
